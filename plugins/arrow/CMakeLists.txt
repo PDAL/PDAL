@@ -5,8 +5,6 @@ if (STANDALONE)
     find_package(PDAL REQUIRED)
     include("${CMAKE_SOURCE_DIR}/../../cmake/standalone.cmake" )
     include(${PDAL_CMAKE_DIR}/nlohmann.cmake)
-    # Hopefully the h3 hexbin stuff can be cleaned up and this will not be necessary
-    add_subdirectory("${PROJECT_SOURCE_DIR}/../../vendor/h3" "vendor/h3")
 endif(STANDALONE)
 
 include(${PDAL_CMAKE_DIR}/arrow.cmake)
@@ -48,7 +46,6 @@ PDAL_ADD_PLUGIN(stacindex_kernel_libname kernel stacindex
         ${PDAL_LIBRARIES}
         Arrow::arrow_shared
         Parquet::parquet_shared
-        ${PDAL_H3_LIB_NAME}
     INCLUDES
         ${NLOHMANN_INCLUDE_DIR}
         GDAL::GDAL
