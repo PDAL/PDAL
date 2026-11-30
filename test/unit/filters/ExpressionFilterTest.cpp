@@ -32,6 +32,8 @@
 * OF SUCH DAMAGE.
 ****************************************************************************/
 
+#include <vector>
+
 #include <pdal/pdal_test_main.hpp>
 
 #include <pdal/PointView.hpp>
@@ -464,8 +466,13 @@ TEST(ExpressionFilterTest, abs)
     ops.add("mode", "ramp");
     ops.add("count", 21);
 
-    auto run = [&ops](const std::string& expression)
+    // The PointTable owns the point data, so all checks are done here
+    // while it is still in scope.
+    auto check = [&ops](const std::string& expression,
+        const std::vector<double>& expected)
     {
+        SCOPED_TRACE(expression);
+
         FauxReader reader;
         reader.setOptions(ops);
 
@@ -479,33 +486,23 @@ TEST(ExpressionFilterTest, abs)
         PointTable table;
         filter.prepare(table);
         PointViewSet viewSet = filter.execute(table);
-        EXPECT_EQ(1u, viewSet.size());
-        return *viewSet.begin();
+        ASSERT_EQ(1u, viewSet.size());
+        PointViewPtr view = *viewSet.begin();
+
+        ASSERT_EQ(expected.size(), view->size());
+        for (PointId i = 0; i < view->size(); ++i)
+            EXPECT_DOUBLE_EQ(expected[i],
+                view->getFieldAs<double>(Dimension::Id::Z, i));
     };
 
-    PointViewPtr view = run("abs(Z) <= 2");
-    ASSERT_EQ(5u, view->size());
-    for (PointId i = 0; i < view->size(); ++i)
-    {
-        double z = view->getFieldAs<double>(Dimension::Id::Z, i);
-        EXPECT_DOUBLE_EQ(z, -2.0 + i);
-    }
+    check("abs(Z) <= 2", { -2.0, -1.0, 0.0, 1.0, 2.0 });
 
     // abs() of a compound expression, and on both sides of a comparison.
-    view = run("abs(Z - 5) < 1");
-    ASSERT_EQ(1u, view->size());
-    EXPECT_DOUBLE_EQ(5.0, view->getFieldAs<double>(Dimension::Id::Z, 0));
-
-    view = run("abs(Z) == abs(-10)");
-    ASSERT_EQ(2u, view->size());
-    EXPECT_DOUBLE_EQ(-10.0, view->getFieldAs<double>(Dimension::Id::Z, 0));
-    EXPECT_DOUBLE_EQ(10.0, view->getFieldAs<double>(Dimension::Id::Z, 1));
+    check("abs(Z - 5) < 1", { 5.0 });
+    check("abs(Z) == abs(-10)", { -10.0, 10.0 });
 
     // abs() combined with logical operators.
-    view = run("abs(Z) > 8 && Z > 0");
-    ASSERT_EQ(2u, view->size());
-    EXPECT_DOUBLE_EQ(9.0, view->getFieldAs<double>(Dimension::Id::Z, 0));
-    EXPECT_DOUBLE_EQ(10.0, view->getFieldAs<double>(Dimension::Id::Z, 1));
+    check("abs(Z) > 8 && Z > 0", { 9.0, 10.0 });
 }
 
 TEST(ExpressionFilterTest, nan)
