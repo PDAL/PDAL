@@ -454,6 +454,60 @@ TEST(ExpressionFilterTest, stream_logic)
     f.execute(table);
 }
 
+TEST(ExpressionFilterTest, abs)
+{
+    BOX3D srcBounds(0.0, 0.0, -10.0, 0.0, 0.0, 10.0);
+
+    // Z ramps from -10 to 10 in steps of 1.
+    Options ops;
+    ops.add("bounds", srcBounds);
+    ops.add("mode", "ramp");
+    ops.add("count", 21);
+
+    auto run = [&ops](const std::string& expression)
+    {
+        FauxReader reader;
+        reader.setOptions(ops);
+
+        Options exprOps;
+        exprOps.add("expression", expression);
+
+        ExpressionFilter filter;
+        filter.setOptions(exprOps);
+        filter.setInput(reader);
+
+        PointTable table;
+        filter.prepare(table);
+        PointViewSet viewSet = filter.execute(table);
+        EXPECT_EQ(1u, viewSet.size());
+        return *viewSet.begin();
+    };
+
+    PointViewPtr view = run("abs(Z) <= 2");
+    ASSERT_EQ(5u, view->size());
+    for (PointId i = 0; i < view->size(); ++i)
+    {
+        double z = view->getFieldAs<double>(Dimension::Id::Z, i);
+        EXPECT_DOUBLE_EQ(z, -2.0 + i);
+    }
+
+    // abs() of a compound expression, and on both sides of a comparison.
+    view = run("abs(Z - 5) < 1");
+    ASSERT_EQ(1u, view->size());
+    EXPECT_DOUBLE_EQ(5.0, view->getFieldAs<double>(Dimension::Id::Z, 0));
+
+    view = run("abs(Z) == abs(-10)");
+    ASSERT_EQ(2u, view->size());
+    EXPECT_DOUBLE_EQ(-10.0, view->getFieldAs<double>(Dimension::Id::Z, 0));
+    EXPECT_DOUBLE_EQ(10.0, view->getFieldAs<double>(Dimension::Id::Z, 1));
+
+    // abs() combined with logical operators.
+    view = run("abs(Z) > 8 && Z > 0");
+    ASSERT_EQ(2u, view->size());
+    EXPECT_DOUBLE_EQ(9.0, view->getFieldAs<double>(Dimension::Id::Z, 0));
+    EXPECT_DOUBLE_EQ(10.0, view->getFieldAs<double>(Dimension::Id::Z, 1));
+}
+
 TEST(ExpressionFilterTest, nan)
 {
     LasReader reader;
