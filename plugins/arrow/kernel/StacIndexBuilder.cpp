@@ -97,7 +97,8 @@ bool StacIndexBuilder::fastBoundary(PipelineManager& manager, FileInfoPtr& fileI
 {
     StacFileInfo& stacFileInfo = static_cast<StacFileInfo&>(*fileInfo);
 
-    QuickInfo qi = manager.preview();
+    // always preview the reader only
+    QuickInfo qi = manager.stages().front()->preview();
     if (!qi.valid())
         return false;
 

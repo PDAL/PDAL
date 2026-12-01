@@ -164,6 +164,24 @@ TEST(TIndex, test10)
     EXPECT_NE(pos, std::string::npos);
     pos = info.find("foo (Integer64) = -100");
     EXPECT_NE(pos, std::string::npos);
+    FileUtils::deleteFile(outSpec);
 }
+
+// testing stats extraction with fastboundary on
+TEST(TIndex, test11)
+{
+    std::string inSpec(Support::datapath("tindex/t1.txt"));
+    std::string outSpec(Support::temppath("tindex.parquet"));
+
+    std::string cmd = Support::binpath("pdal") + " stacindex create " +
+        outSpec + " \"" + inSpec + "\" --log=stdout --fast_boundary --statistics";
+
+    FileUtils::deleteFile(outSpec);
+    std::string output;
+    EXPECT_EQ(Utils::run_shell_command(cmd, output), 0) 
+        << "failed with output: " << output;
+    FileUtils::deleteFile(outSpec);
+}
+
 #endif // PDAL_HAVE_OGR_PARQUET
 } // namespace pdal
