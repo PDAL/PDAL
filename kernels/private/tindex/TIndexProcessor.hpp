@@ -63,6 +63,7 @@ struct FileInfo
         if (!m_isRemote)
             FileUtils::fileTimes(m_filename, &m_ctime, &m_mtime);
     }
+    virtual ~FileInfo() {}
 };
 using FileInfoPtr = std::unique_ptr<FileInfo>;
 

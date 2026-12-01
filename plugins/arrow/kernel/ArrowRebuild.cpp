@@ -70,6 +70,38 @@ buildNode(const std::string& name, const FieldNode& node)
     return { field, *structArrayResult };
 }
 
+// The spec needs a `links` field as list<struct<href, rel>> to be valid. We create
+// an empty one here.
+std::shared_ptr<arrow::Array> makeEmptyLinks(int64_t numRows)
+{
+    auto linkType = arrow::struct_({
+        arrow::field("href", arrow::utf8(), /*nullable=*/false),
+        arrow::field("rel", arrow::utf8(), /*nullable=*/false),
+    });
+
+    arrow::MemoryPool *pool = arrow::default_memory_pool();
+    std::vector<std::shared_ptr<arrow::ArrayBuilder>> fieldBuilders;
+    for (int i = 0; i < 2; ++i)
+        fieldBuilders.push_back(std::make_shared<arrow::StringBuilder>(pool));
+    auto structBuilder =
+        std::make_shared<arrow::StructBuilder>(linkType, pool, fieldBuilders);
+    arrow::ListBuilder listBuilder(pool, structBuilder, arrow::list(linkType));
+
+    // Append() with no args adds an empty list.
+    for (int64_t i = 0; i < numRows; ++i)
+    {
+        arrow::Status st = listBuilder.Append();
+        if (!st.ok())
+            throw TIndexError("Unable to build links column: " + st.ToString());
+    }
+
+    std::shared_ptr<arrow::Array> links;
+    arrow::Status st = listBuilder.Finish(&links);
+    if (!st.ok())
+        throw TIndexError("Unable to build links column: " + st.ToString());
+    return links;
+}
+
 // Take the flat table and return one where dotted column names have been 
 // grouped into structs.
 std::shared_ptr<arrow::Table> nestTable(const std::shared_ptr<arrow::Table>& flat)
@@ -90,6 +122,12 @@ std::shared_ptr<arrow::Table> nestTable(const std::shared_ptr<arrow::Table>& fla
         insertColumn(root, schema->field(i)->name(), schema->field(i),
             col->chunk(0));
     }
+    // STAC-GeoParquet requires a links column, even if the list is empty.
+    if (schema->GetFieldIndex("links") < 0)
+    {
+        auto links = makeEmptyLinks(combined->num_rows());
+        insertColumn(root, "links", arrow::field("links", links->type()), links);
+    }
 
     std::vector<std::shared_ptr<arrow::Field>> topFields;
     std::vector<std::shared_ptr<arrow::Array>> topArrays;
@@ -100,8 +138,13 @@ std::shared_ptr<arrow::Table> nestTable(const std::shared_ptr<arrow::Table>& fla
         topArrays.push_back(array);
     }
 
-    // preserve the original metadata, contains geoparquet metadata
-    auto newSchema = arrow::schema(topFields)->WithMetadata(schema->metadata());
+    // Copy existing metadata
+    auto metadata = schema->metadata()->Copy();
+    // Version of the stac-geoparquet spec
+    metadata->Append("stac-geoparquet", R"({"version":"1.1.0"})");
+
+    // preserve the original metadata, contains geoparquet metadata created by GDAL
+    auto newSchema = arrow::schema(topFields)->WithMetadata(metadata);
     return arrow::Table::Make(newSchema, topArrays, combined->num_rows());
 }
 
