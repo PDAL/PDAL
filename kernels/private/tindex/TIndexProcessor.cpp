@@ -51,8 +51,6 @@ void TIndexProcessor::create(const StringList& files, PipelineManager& mgr)
     m_stageOptions = mgr.stageOptions();
     m_log = mgr.log();
 
-    if (m_layerName.empty())
-       m_layerName = FileUtils::stem(filename);
 
     // Open or create the dataset.
     if (!m_dataset->openDataset())
@@ -65,7 +63,13 @@ void TIndexProcessor::create(const StringList& files, PipelineManager& mgr)
         }
 
     // Open or create a layer
+    // Only open layers that have explicit names; if it's empty or doesn't exist
+    // then assign a new name.
     if (!m_dataset->openLayer(m_layerName))
+    {
+        if (m_layerName.empty())
+            m_layerName = FileUtils::stem(filename);
+
         if (!m_dataset->createLayer(m_layerName, m_tgtSrsString, m_args.lcOptions))
         {
             std::ostringstream out;
@@ -73,8 +77,14 @@ void TIndexProcessor::create(const StringList& files, PipelineManager& mgr)
                 "' in output file '" << m_args.idxFilename << "'.";
             throw TIndexError(out.str());
         }
-    // Define OGR fields, get indexes
-    m_dataset->createFields();
+
+        // Define OGR fields, get indexes
+        m_dataset->createFields();
+    }
+    else
+        // if the layer already exists we should assume it has the right fields.
+        // this function throws if a field doesn't exist
+        m_dataset->getFieldIndexes();
 
     // Create minimally populated FileInfo/StacFileInfo objects
     for (const std::string& file : files)

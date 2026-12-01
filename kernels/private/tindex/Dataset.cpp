@@ -217,6 +217,7 @@ void Dataset::createFields()
 {
     for (auto field : m_fields)
     {
+        OGR_FD_GetFieldIndex(m_layerDefn, field->m_name.c_str());
         OGRFieldDefnH hFieldDefn = 
             OGR_Fld_Create(field->m_name.c_str(), field->m_type);
         OGR_Fld_SetSubType(hFieldDefn, field->m_subtype);
@@ -234,7 +235,10 @@ void Dataset::getFieldIndexes()
         m_layerDefn = OGR_L_GetLayerDefn(m_layer);
     for (auto field : m_fields)
     {
-        field->m_index = OGR_FD_GetFieldIndex(m_layerDefn, field->m_name.c_str());
+        int fieldIdx;
+        fieldIdx = OGR_FD_GetFieldIndex(m_layerDefn, field->m_name.c_str());
+        if (fieldIdx == -1)
+            throw TIndexError("Unable to find or create field " + field->m_name);
     }
 }
 
