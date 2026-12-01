@@ -32,6 +32,8 @@
 * OF SUCH DAMAGE.
 ****************************************************************************/
 
+#include <vector>
+
 #include <pdal/pdal_test_main.hpp>
 
 #include <pdal/PointView.hpp>
@@ -452,6 +454,55 @@ TEST(ExpressionFilterTest, stream_logic)
     f.setCallback(cb);
 
     f.execute(table);
+}
+
+TEST(ExpressionFilterTest, abs)
+{
+    BOX3D srcBounds(0.0, 0.0, -10.0, 0.0, 0.0, 10.0);
+
+    // Z ramps from -10 to 10 in steps of 1.
+    Options ops;
+    ops.add("bounds", srcBounds);
+    ops.add("mode", "ramp");
+    ops.add("count", 21);
+
+    // The PointTable owns the point data, so all checks are done here
+    // while it is still in scope.
+    auto check = [&ops](const std::string& expression,
+        const std::vector<double>& expected)
+    {
+        SCOPED_TRACE(expression);
+
+        FauxReader reader;
+        reader.setOptions(ops);
+
+        Options exprOps;
+        exprOps.add("expression", expression);
+
+        ExpressionFilter filter;
+        filter.setOptions(exprOps);
+        filter.setInput(reader);
+
+        PointTable table;
+        filter.prepare(table);
+        PointViewSet viewSet = filter.execute(table);
+        ASSERT_EQ(1u, viewSet.size());
+        PointViewPtr view = *viewSet.begin();
+
+        ASSERT_EQ(expected.size(), view->size());
+        for (PointId i = 0; i < view->size(); ++i)
+            EXPECT_DOUBLE_EQ(expected[i],
+                view->getFieldAs<double>(Dimension::Id::Z, i));
+    };
+
+    check("abs(Z) <= 2", { -2.0, -1.0, 0.0, 1.0, 2.0 });
+
+    // abs() of a compound expression, and on both sides of a comparison.
+    check("abs(Z - 5) < 1", { 5.0 });
+    check("abs(Z) == abs(-10)", { -10.0, 10.0 });
+
+    // abs() combined with logical operators.
+    check("abs(Z) > 8 && Z > 0", { 9.0, 10.0 });
 }
 
 TEST(ExpressionFilterTest, nan)

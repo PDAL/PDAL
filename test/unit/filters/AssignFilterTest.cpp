@@ -32,6 +32,8 @@
 * OF SUCH DAMAGE.
 ****************************************************************************/
 
+#include <cmath>
+
 #include <pdal/pdal_test_main.hpp>
 
 #include <pdal/StageFactory.hpp>
@@ -273,6 +275,51 @@ TEST(AssignFilterTest, test_creation)
 
     // Verify that Return number is a byte.
     EXPECT_EQ(l->dimType(Dimension::Id::ReturnNumber), Dimension::Type::Unsigned8);
+}
+
+TEST(AssignFilterTest, abs)
+{
+    StageFactory factory;
+
+    Stage& r = *factory.createStage("readers.faux");
+    Stage& f = *factory.createStage("filters.assign");
+
+    // Z ramps from -10 to 10 in steps of 1.
+    Options ro;
+    ro.add("bounds", BOX3D(0.0, 0.0, -10.0, 0.0, 0.0, 10.0));
+    ro.add("mode", "ramp");
+    ro.add("count", 21);
+    r.setOptions(ro);
+
+    // Statements are applied in order, so Distance and Classification
+    // are computed from the original (signed) Z before Z itself is replaced.
+    Options fo;
+    fo.add("value", "Distance = abs(Z - 3)");
+    fo.add("value", "Classification = 7 WHERE abs(Z) > 8");
+    fo.add("value", "Z = abs(Z)");
+
+    f.setInput(r);
+    f.setOptions(fo);
+
+    PointTable t;
+    f.prepare(t);
+    PointViewSet s = f.execute(t);
+    PointViewPtr v = *s.begin();
+    ASSERT_EQ(v->size(), 21u);
+
+    Dimension::Id distId = v->layout()->findDim("Distance");
+    ASSERT_NE(distId, Dimension::Id::Unknown);
+
+    for (PointId i = 0; i < v->size(); ++i)
+    {
+        double origZ = -10.0 + i;
+        EXPECT_DOUBLE_EQ(v->getFieldAs<double>(Dimension::Id::Z, i),
+            std::fabs(origZ));
+        EXPECT_DOUBLE_EQ(v->getFieldAs<double>(distId, i),
+            std::fabs(origZ - 3));
+        int cls = v->getFieldAs<int>(Dimension::Id::Classification, i);
+        EXPECT_EQ(cls, std::fabs(origZ) > 8 ? 7 : 0);
+    }
 }
 
 TEST(AssignFilterTest, test_errors)
