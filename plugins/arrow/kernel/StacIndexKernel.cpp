@@ -96,7 +96,7 @@ void StacIndexKernel::validateExtraSwitches(ProgramArgs& args)
 void StacIndexKernel::create()
 {
     m_tindex.reset(new tindex::StacIndexBuilder(*m_args, m_pcType, m_showStats,
-        m_staticFields));
+        m_staticFields, m_assignSrsString));
     try
     {
         m_tindex->create(m_files, m_manager);

@@ -69,6 +69,7 @@ protected:
 
     std::string m_driverName;
     std::string m_tgtSrsString;
+    std::string m_assignSrsString;
 
     std::unique_ptr<tindex::Args> m_args;
     std::unique_ptr<tindex::TIndexProcessor> m_tindex;
@@ -98,7 +99,6 @@ private:
     std::string m_wkt;
     BOX2D m_bounds;
 
-    std::string m_assignSrsString;
     bool m_usestdin;
     std::string m_staticFields;
     std::string m_originalSrs;

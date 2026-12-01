@@ -183,5 +183,33 @@ TEST(TIndex, test11)
     FileUtils::deleteFile(outSpec);
 }
 
+// Testing a_srs usage
+TEST(TIndex, test12)
+{
+    std::string inSpec(Support::datapath("tindex/t1.txt"));
+    std::string outSpec(Support::temppath("tindex.parquet"));
+
+    std::string cmd = Support::binpath("pdal") + " stacindex create " +
+        outSpec + " \"" + inSpec + "\" --fast_boundary --log=stdout " +
+        "--a_srs=EPSG:3857 2>&1";
+
+    FileUtils::deleteFile(outSpec);
+    std::string output;
+    ASSERT_EQ(Utils::run_shell_command(cmd, output), 0)
+        << "failed with output: " << output;
+
+    std::string info;
+    cmd = "ogrinfo -so -al " + outSpec + " 2>&1";
+    if (Utils::run_shell_command(cmd, info))
+    {
+        std::cerr << "WARNING: error running ogrinfo, skipping test" << std::endl;
+        return;
+    }
+    EXPECT_NE(info.find("Extent: (0.000009, 0.000009) - (0.000018, 0.000018)"),
+        std::string::npos) << info;
+
+    FileUtils::deleteFile(outSpec);
+}
+
 #endif // PDAL_HAVE_OGR_PARQUET
 } // namespace pdal

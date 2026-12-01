@@ -11,8 +11,8 @@ namespace tindex
 
 #ifdef PDAL_HAVE_OGR_PARQUET
 StacIndexBuilder::StacIndexBuilder(const Args& args, const std::string& pcType,
-    bool statistics, std::string fieldsJson)
-    : TIndexProcessor(args, "assets.data.href", "proj:wkt2", "Parquet", "EPSG:4326", "EPSG:4326"),
+    bool statistics, std::string fieldsJson, const std::string& assignSrs)
+    : TIndexProcessor(args, "assets.data.href", "proj:wkt2", "Parquet", "EPSG:4326", assignSrs),
       m_writeStats(statistics)
 {
 #if GDAL_VERSION_NUM <= GDAL_COMPUTE_VERSION(3,9,0)
@@ -42,8 +42,8 @@ StacIndexBuilder::StacIndexBuilder(const Args& args, const std::string& pcType,
         for (auto& [key, value] : j.items())
             m_staticFields.push_back(m_dataset->defineField(key, value));
     }
-    std::vector<std::string> extensions = { "https://stac-extensions.github.io/projection/v1.1.0/",
-        "https://stac-extensions.github.io/pointcloud/v1.0.0/" };
+    std::vector<std::string> extensions = { "https://stac-extensions.github.io/projection/v1.1.0/schema.json",
+        "https://stac-extensions.github.io/pointcloud/v1.0.0/schema.json" };
     std::vector <std::string> assetRoles = { "data" };
     m_staticFields.push_back(m_dataset->defineField("stac_extensions", extensions));
     m_staticFields.push_back(m_dataset->defineField("assets.data.roles", assetRoles));

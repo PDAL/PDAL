@@ -117,10 +117,11 @@ class StacIndexBuilder : public TIndexProcessor
 public:
 #ifndef PDAL_HAVE_OGR_PARQUET
     StacIndexBuilder(const Args& args, const std::string& pcType,
-        bool statistics, std::string fieldsJson): TIndexProcessor(args) {}
+        bool statistics, std::string fieldsJson, const std::string& assignSrs)
+        : TIndexProcessor(args) {}
 #else
     StacIndexBuilder(const Args& args, const std::string& pcType,
-        bool statistics, std::string fieldsJson);
+        bool statistics, std::string fieldsJson, const std::string& assignSrs);
 
 private:
     FileInfoPtr makeFileInfo(const std::string& filename) override;

@@ -193,7 +193,7 @@ bool TIndexProcessor::createFeature(const FileInfoPtr& fileInfo)
 
     Feature feature = m_dataset->buildFeature();
     feature.setField(m_tindexColumnNameField, fileInfo->m_filename);
-    feature.setField(m_srsColumnNameField, SpatialReference(fileInfo->m_srs).getWKT());
+    feature.setField(m_srsColumnNameField, SpatialReference(fileInfo->m_srs).getWKT2());
     createExtraFields(fileInfo, feature);
     feature.setGeometry(prepareGeometry(*fileInfo));
 
