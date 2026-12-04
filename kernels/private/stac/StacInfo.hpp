@@ -32,6 +32,8 @@
  * OF SUCH DAMAGE.
  ****************************************************************************/
 
+#include <cpl_time.h>
+
 #include <pdal/PDALUtils.hpp>
 #include <pdal/util/FileUtils.hpp>
 
@@ -64,15 +66,13 @@ inline MetadataNode getChild(MetadataNode& m, std::string key)
 inline std::string getDateStr(std::string year, std::string doy)
 {
     std::tm tm = { };
-    tm.tm_mday = std::stoi(doy);
-    tm.tm_mon = 0;
-    tm.tm_year = std::stoi(year)-1900;
-    tm.tm_isdst = -1;
-    std::time_t time = std::mktime(&tm);
-    const struct std::tm *ntm = std::gmtime(&time);
+    tm.tm_mday = 1;
+    tm.tm_year = std::stoi(year) - 1900;
+    const GIntBig days = static_cast<GIntBig>(std::stoi(doy)) - 1;
+    CPLUnixTimeToYMDHMS(CPLYMDHMSToUnixTime(&tm) + days * 86400, &tm);
 
     std::ostringstream oss;
-    oss << std::put_time(ntm, "%Y-%m-%dT00:00:00Z");
+    oss << std::put_time(&tm, "%Y-%m-%dT00:00:00Z");
     return oss.str();
 }
 
