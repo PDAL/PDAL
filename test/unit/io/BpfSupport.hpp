@@ -216,7 +216,9 @@ void test_roundtrip(Options& writerOps)
 {
     std::string infile(
         Support::datapath("bpf/autzen-utm-chipped-25-v3-interleaved.bpf"));
-    std::string outfile(Support::temppath("tmp.bpf"));
+    const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
+    std::string outfile = Support::temppath(std::string(info->test_suite_name()) +
+        "-" + info->name() + ".bpf");
 
     PointTable table;
 
