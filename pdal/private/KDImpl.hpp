@@ -99,7 +99,7 @@ public:
         resultSet.init(&output[0], &out_dist_sqr[0]);
 
         std::array<double, 2> pt { x, y };
-        m_index.findNeighbors(resultSet, &pt[0], nanoflann::SearchParams(10));
+        m_index.findNeighbors(resultSet, &pt[0], nanoflann::SearchParams());
         return output;
     }
 
@@ -112,7 +112,7 @@ public:
         resultSet.init(&indices->front(), &sqr_dists->front());
 
         std::array<double, 2> pt { x, y };
-        m_index.findNeighbors(resultSet, &pt[0], nanoflann::SearchParams(10));
+        m_index.findNeighbors(resultSet, &pt[0], nanoflann::SearchParams());
     }
 
     PointIdList radius(double x, double y, double r) const
@@ -256,7 +256,7 @@ public:
         pt.push_back(x);
         pt.push_back(y);
         pt.push_back(z);
-        m_index.findNeighbors(resultSet, &pt[0], nanoflann::SearchParams(10));
+        m_index.findNeighbors(resultSet, &pt[0], nanoflann::SearchParams());
     }
 
     PointIdList radius(double x, double y, double z, double r) const
