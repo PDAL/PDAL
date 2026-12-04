@@ -31,9 +31,12 @@ that provides for assignment of values to points. The generic expression is:
 
 `Dimension` is the name of a PDAL dimension.
 
-A `ValueExpression` consists of constants, dimension names and mathematical operators
-that evaluates to a numeric value.  The supported mathematical operations are addition(`+`),
-subtraction(`-`), multiplication(`*`) and division(`/`).
+A `ValueExpression` consists of constants, dimension names, mathematical operators
+and functions that evaluates to a numeric value.  The supported mathematical operations are
+addition(`+`), subtraction(`-`), multiplication(`*`) and division(`/`). Math functions such
+as `abs()`, `floor()`, `round()` and `sqrt()` can be used in both the `ValueExpression` and
+the `ConditionalExpression`. See {ref}`Expression Syntax <pdal_expression>` for the full list
+of supported functions.
 
 A {ref}`ConditionalExpression <pdal_expression>` is an optional boolean value that must
 evaluate to `true` for the `ValueExpression` to be applied.
@@ -118,6 +121,26 @@ value of the `HeightAboveGround` dimension.
 This sets the value of `X` for all points to 1. The second statement is essentially ignored
 since the first statement sets the `X` value of all points to 1 and therefore no points
 the `ConditionalExpression` of the second statement.
+
+# Example 5
+
+```json
+[
+    "input.las",
+    {
+        "type": "filters.assign",
+        "value": [
+            "Deviation = abs(Z - 1500)",
+            "Classification = 7 WHERE abs(Z - 1500) > 100"
+        ]
+    },
+    "output.laz"
+]
+```
+
+This creates a new `Deviation` dimension holding the absolute difference between each
+point's `Z` value and 1500, and classifies points that are more than 100 units above or
+below 1500 as `Low Point (noise)`.
 
 ## Options
 
