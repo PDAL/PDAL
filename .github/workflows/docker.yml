@@ -13,8 +13,12 @@ on:
       - 'doc/**'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  # Each PR gets its own group (keyed by PR number so same-named branches
+  # from different forks don't collide), and a new push to a PR cancels
+  # its in-progress run. Pushes to branches and tags are never cancelled,
+  # so every commit on master/maintenance branches gets a full CI result.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   prepare:
