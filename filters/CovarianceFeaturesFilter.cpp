@@ -255,7 +255,10 @@ void CovarianceFeaturesFilter::setDimensionality(PointView &view, const PointId 
     std::vector<double> lambda = {((std::max)(ev[2],0.0)),
                                   ((std::max)(ev[1],0.0)),
                                   ((std::max)(ev[0],0.0))};
-    double sum = std::accumulate(lambda.begin(), lambda.end(), 0.0);
+
+    // Trace of covariance matrix.
+    // Must stay in its original form even after scaling eivenvalues.
+    const double sum = std::accumulate(lambda.begin(), lambda.end(), 0.0);
 
     if (lambda[0] == 0)
         throwError("Eigenvalues are all 0. Can't compute local features.");
@@ -347,7 +350,8 @@ void CovarianceFeaturesFilter::setDimensionality(PointView &view, const PointId 
 
         if (dim == Id::SurfaceVariation)
         {
-            double surfaceVariation = lambda[2] / sum;
+            double surfaceVariation = 
+                lambda[2] / (lambda[0] + lambda[1] + lambda[2]);
             p.setField(Id::SurfaceVariation, surfaceVariation);
         }
 
