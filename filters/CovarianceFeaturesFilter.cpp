@@ -269,11 +269,13 @@ void CovarianceFeaturesFilter::setDimensionality(PointView &view, const PointId 
 	// (2012): 2.
         std::transform(lambda.begin(), lambda.end(), lambda.begin(),
                        [](double v) -> double { return std::sqrt(v); });
+        sum = std::accumulate(lambda.begin(), lambda.end(), 0.0);
     }
     else if (m_mode == Mode::Normalized)
     {
         std::transform(lambda.begin(), lambda.end(), lambda.begin(),
                        [&sum](double v) -> double { return v / sum; });
+        sum = 1.0;
     }
 
     auto eigenVectors = solver.eigenvectors();
