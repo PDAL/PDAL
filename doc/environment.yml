@@ -2,7 +2,7 @@ channels:
   - conda-forge
 dependencies:
   - python-pdal
-  - jupyter-book == 1.0.4
+  - jupyter-book < 2
   - breathe > 4.34
   - sphinxcontrib-jquery
   - sphinx-notfound-page
