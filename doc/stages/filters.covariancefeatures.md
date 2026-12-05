@@ -147,3 +147,10 @@ computed from the covariance matrix of a point's neighbors (as defined by
 
 It introduces four new dimensions that hold each one of these values:
 `Linearity`, `Planarity`, `Scattering` and `Verticality`.
+
+### DemantkeVerticality
+
+`DemantkeVerticality` refers to the verticality feature introduced in {cite:p}`demantke2012verticality`, 
+computed as $1 - |z_{\mathbf{e}_3}|$, where $z_{\mathbf{e}_3}$ is the $z$-component of the third eigenvector
+of the covariance matrix (surface normal). The value ranges from 0.0 for a perfectly horizontal surface
+(perpendicular to the $z$-axis) to 1.0 for a perfectly vertical surface (parallel to the $z$-axis).
