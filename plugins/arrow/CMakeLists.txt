@@ -14,8 +14,6 @@ if (NOT Arrow_FOUND)
     message(FATAL_ERROR "Arrow-cpp can't be found. Can't build Arrow support")
 endif()
 
-
-
 PDAL_ADD_PLUGIN(arrow_writer_libname writer arrow
     FILES
         io/ArrowWriter.cpp
@@ -39,6 +37,20 @@ PDAL_ADD_PLUGIN(arrow_reader_libname reader arrow
         GDAL::GDAL
 )
 
+PDAL_ADD_PLUGIN(stacindex_kernel_libname kernel stacindex
+    FILES
+        kernel/StacIndexKernel.cpp
+        kernel/StacIndexBuilder.cpp
+        kernel/ArrowRebuild.cpp
+    LINK_WITH
+        ${PDAL_LIBRARIES}
+        Arrow::arrow_shared
+        Parquet::parquet_shared
+    INCLUDES
+        ${NLOHMANN_INCLUDE_DIR}
+        GDAL::GDAL
+    )
+
 if (WIN32)
     target_compile_definitions(${arrow_writer_libname} PRIVATE NOMINMAX=1)
     target_compile_definitions(${arrow_reader_libname} PRIVATE NOMINMAX=1)
@@ -61,6 +73,13 @@ if (WITH_TESTS)
         ${PDAL_LIBRARIES}
         Arrow::arrow_shared
         ${arrow_reader_libname}
+    )
+
+    PDAL_ADD_TEST(pdal_stac_index_test
+        FILES
+            test/StacIndexKernelTest.cpp
+    LINK_WITH
+        ${PDAL_LIBRARIES}
     )
 
     if (WIN32)
