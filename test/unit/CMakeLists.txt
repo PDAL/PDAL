@@ -28,6 +28,7 @@ target_include_directories(${PDAL_TEST_SUPPORT_OBJS}
         ${PROJECT_BINARY_DIR}/include
         ${PROJECT_BINARY_DIR}/test/unit
         ${PDAL_INCLUDE_DIR}
+        ${NLOHMANN_INCLUDE_DIR}
 )
 if(NOT USE_EXTERNAL_GTEST)
     target_compile_options(${PDAL_TEST_SUPPORT_OBJS} BEFORE
@@ -245,6 +246,8 @@ PDAL_ADD_TEST(pdal_io_ogr_writer_test
         io/OGRWriterTest.cpp
     LINK_WITH
         GDAL::GDAL
+    INCLUDES
+        ${NLOHMANN_INCLUDE_DIR}
 )
 PDAL_ADD_TEST(pdal_io_las_reader_test
     FILES

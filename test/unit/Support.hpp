@@ -105,6 +105,10 @@ bool compare_files(const std::string& file1, const std::string& file2);
 bool compare_text_files(const std::string& file1, const std::string& file2);
 bool compare_text_files(std::istream& str1, std::istream& str2);
 
+// Compares static ogrinfo json output to info generated for an OGR-supported file.
+void check_gdalinfo_json(const std::string& infofile, const std::string& ogrfile,
+    bool metadata = false, bool features = true);
+
 void checkXYZ(const std::string& file1, const std::string& file2);
 
 // validate a point's XYZ values
