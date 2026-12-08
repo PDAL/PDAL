@@ -41,6 +41,8 @@
 
 #include <stdio.h>
 
+#include <nlohmann/json.hpp>
+
 #include <pdal/Options.hpp>
 #include <pdal/PDALUtils.hpp>
 #include <pdal/Stage.hpp>
@@ -393,6 +395,88 @@ void compareBounds(const BOX3D& p, const BOX3D& q)
     EXPECT_DOUBLE_EQ(p.maxx, q.maxx);
     EXPECT_DOUBLE_EQ(p.maxy, q.maxy);
     EXPECT_DOUBLE_EQ(p.maxz, q.maxz);
+}
+
+void compareJson(const NL::ordered_json& expected,
+    const NL::ordered_json& actual, const std::string& path)
+{
+    if (expected.is_number() && actual.is_number())
+    {
+        EXPECT_NEAR(actual.get<double>(), expected.get<double>(), 1e-6)
+            << "at " << path;
+    }
+    else if (expected.type() != actual.type())
+    {
+        ADD_FAILURE() << "at " << path << ": expected " << expected.dump()
+            << ", got " << actual.dump();
+    }
+    else if (expected.is_object())
+    {
+        for (auto it = expected.begin(); it != expected.end(); ++it)
+        {
+            std::string keyPath = path + "/" + it.key();
+            if (actual.contains(it.key()))
+                expectSubset(it.value(), actual[it.key()], keyPath);
+            else
+                ADD_FAILURE() << keyPath << " is missing";
+        }
+    }
+    else if (expected.is_array())
+    {
+        if (expected.size() != actual.size())
+        {
+            ADD_FAILURE() << "at " << path << ": expected "
+                << expected.size() << " elements, got " << actual.size();
+            return;
+        }
+        for (size_t i = 0; i < expected.size(); ++i)
+            expectSubset(expected[i], actual[i],
+                path + "/" + std::to_string(i));
+    }
+    else if (expected != actual)
+    {
+        ADD_FAILURE() << "at " << path << ": expected " << expected.dump()
+            << ", got " << actual.dump();
+    }
+}
+
+/**
+  Compare static ogrinfo json output to info generated for a test file.
+  \param infofile  Static ogrinfo-generated json file
+  \param ogrfile  Filename on which `ogrinfo` will be run
+  \param metadata  Whether to include metadata in `ogrinfo` output; default false
+  \param features  Whether to include features in `ogrinfo` output; default true
+*/
+void check_gdalinfo_json(const std::string& infofile, const std::string& ogrfile,
+    bool metadata, bool features)
+{
+    std::string outinfofile(ogrfile + ".json");
+
+    // Clean up before running
+    FileUtils::deleteFile(outinfofile);
+
+    std::string cmd = "ogrinfo -json " + ogrfile;
+    if (features) {
+        cmd += " -features";
+    }
+    if (!metadata) {
+        cmd += " -nomd";
+    }
+
+    // Only stdout is captured, so GDAL's warnings can't get into the JSON
+    std::string info;
+    ASSERT_EQ(Utils::run_shell_command(cmd, info), 0)
+        << "error running " << cmd;
+
+    auto handle = FileUtils::createFile(outinfofile);
+    *handle << info;
+    FileUtils::closeFile(handle);
+
+    SCOPED_TRACE(infofile + " <-> " + outinfofile);
+    ASSERT_TRUE(FileUtils::fileExists(infofile));
+    expectSubset(
+        NL::ordered_json::parse(FileUtils::readFileIntoString(infofile)),
+        NL::ordered_json::parse(info));
 }
 
 // This provides no guarantees but is highly likely to work, and it's just for test purposes.

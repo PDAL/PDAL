@@ -111,14 +111,12 @@ void runOgrWriterInfo(const Options& wo, const std::string& infile,
 {
     FileUtils::createDirectory(Support::temppath("ogr"));
     std::string outfile(Support::temppath(std::string("ogr/") + FileUtils::stem(FileUtils::stem(FileUtils::getFilename(infofile))) + suffix));
-    std::string outinfofile(outfile + ".json");
 
-    if(FileUtils::isDirectory(outfile)) {
+    if (FileUtils::isDirectory(outfile)) {
         FileUtils::deleteDirectory(outfile);
     } else {
         FileUtils::deleteFile(outfile);
     }
-    FileUtils::deleteFile(outinfofile);
 
     Options readerOpts;
     readerOpts.add("filename", infile);
@@ -154,24 +152,7 @@ void runOgrWriterInfo(const Options& wo, const std::string& infile,
     writer.prepare(t);
     writer.execute(t);
 
-    std::string cmd = "ogrinfo -json -nomd " + outfile;
-    if (featureCount != 0) {
-        cmd += " -features";
-    }
-    // Only stdout is captured, so GDAL's warnings can't get into the JSON
-    std::string info;
-    ASSERT_EQ(Utils::run_shell_command(cmd, info), 0)
-        << "error running " << cmd;
-
-    auto handle = FileUtils::createFile(outinfofile);
-    *handle << info;
-    FileUtils::closeFile(handle);
-
-    SCOPED_TRACE(infofile + " <-> " + outinfofile);
-    ASSERT_TRUE(FileUtils::fileExists(infofile));
-    expectSubset(
-        NL::ordered_json::parse(FileUtils::readFileIntoString(infofile)),
-        NL::ordered_json::parse(info));
+    Support::check_gdalinfo_json(infofile, outfile);
 }
 
 // ogrinfo's JSON gives points as GeoJSON, which has no M, so this checks
