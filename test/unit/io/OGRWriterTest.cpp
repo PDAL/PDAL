@@ -57,55 +57,6 @@ namespace pdal
 namespace
 {
 
-// Checks that actual holds everything in expected. Object keys that
-// expected doesn't have are ignored, so it can leave out what changes
-// between GDAL and PROJ versions, such as the file path and the full SRS.
-// Arrays must be the same length. Numbers match within 1e-6, so float
-// noise such as 849017.3200000001 doesn't count. Each difference is
-// reported with its path, such as /layers/0/featureCount.
-void expectSubset(const NL::ordered_json& expected,
-    const NL::ordered_json& actual, const std::string& path = "")
-{
-    if (expected.is_number() && actual.is_number())
-    {
-        EXPECT_NEAR(actual.get<double>(), expected.get<double>(), 1e-6)
-            << "at " << path;
-    }
-    else if (expected.type() != actual.type())
-    {
-        ADD_FAILURE() << "at " << path << ": expected " << expected.dump()
-            << ", got " << actual.dump();
-    }
-    else if (expected.is_object())
-    {
-        for (auto it = expected.begin(); it != expected.end(); ++it)
-        {
-            std::string keyPath = path + "/" + it.key();
-            if (actual.contains(it.key()))
-                expectSubset(it.value(), actual[it.key()], keyPath);
-            else
-                ADD_FAILURE() << keyPath << " is missing";
-        }
-    }
-    else if (expected.is_array())
-    {
-        if (expected.size() != actual.size())
-        {
-            ADD_FAILURE() << "at " << path << ": expected "
-                << expected.size() << " elements, got " << actual.size();
-            return;
-        }
-        for (size_t i = 0; i < expected.size(); ++i)
-            expectSubset(expected[i], actual[i],
-                path + "/" + std::to_string(i));
-    }
-    else if (expected != actual)
-    {
-        ADD_FAILURE() << "at " << path << ": expected " << expected.dump()
-            << ", got " << actual.dump();
-    }
-}
-
 void runOgrWriterInfo(const Options& wo, const std::string& infile,
     const std::string& infofile, const std::string suffix, int featureCount = 10)
 {

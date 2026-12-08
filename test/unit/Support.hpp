@@ -105,10 +105,6 @@ bool compare_files(const std::string& file1, const std::string& file2);
 bool compare_text_files(const std::string& file1, const std::string& file2);
 bool compare_text_files(std::istream& str1, std::istream& str2);
 
-// Compare two json objects or elements; a file path can optionally be included in
-// the output on failure
-void compareJson(const NL::ordered_json& expected,
-    const NL::ordered_json& actual, const std::string& path = "")
 // Compares static ogrinfo json output to info generated for an OGR-supported file.
 void check_gdalinfo_json(const std::string& infofile, const std::string& ogrfile,
     bool metadata = false, bool features = true);

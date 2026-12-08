@@ -397,8 +397,17 @@ void compareBounds(const BOX3D& p, const BOX3D& q)
     EXPECT_DOUBLE_EQ(p.maxz, q.maxz);
 }
 
-void compareJson(const NL::ordered_json& expected,
-    const NL::ordered_json& actual, const std::string& path)
+namespace
+{
+
+// Checks that actual holds everything in expected. Object keys that
+// expected doesn't have are ignored, so it can leave out what changes
+// between GDAL and PROJ versions, such as the file path and the full SRS.
+// Arrays must be the same length. Numbers match within 1e-6, so float
+// noise such as 849017.3200000001 doesn't count. Each difference is
+// reported with its path, such as /layers/0/featureCount.
+void expectSubset(const NL::ordered_json& expected,
+    const NL::ordered_json& actual, const std::string& path = "")
 {
     if (expected.is_number() && actual.is_number())
     {
@@ -439,6 +448,8 @@ void compareJson(const NL::ordered_json& expected,
             << ", got " << actual.dump();
     }
 }
+
+} // unnamed namespace
 
 /**
   Compare static ogrinfo json output to info generated for a test file.
