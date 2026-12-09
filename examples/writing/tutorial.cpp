@@ -4,7 +4,7 @@
 #include <pdal/Options.hpp>
 #include <pdal/StageFactory.hpp>
 
-#include <io/BufferReader.hpp>
+#include <pdal/io/BufferReader.hpp>
 
 #include <vector>
 
