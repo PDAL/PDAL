@@ -1,12 +1,12 @@
 @PACKAGE_INIT@
 
-# Using this package needs CMake >= 3.18, for the ALIAS of the imported
+# Using this package needs CMake >= 3.22.1, for the ALIAS of the imported
 # PDAL::PDAL target below. Fail with a clear message instead of an
 # add_library() error.
-if (CMAKE_VERSION VERSION_LESS 3.18)
+if (CMAKE_VERSION VERSION_LESS 3.22.1)
     set(PDAL_FOUND FALSE)
     set(PDAL_NOT_FOUND_MESSAGE
-        "PDAL's CMake package requires CMake 3.18 or newer (found ${CMAKE_VERSION}).")
+        "PDAL's CMake package requires CMake 3.22.1 or newer (found ${CMAKE_VERSION}).")
     return()
 endif()
 

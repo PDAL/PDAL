@@ -43,8 +43,6 @@ FIND_LIBRARY(TileDB_LIBRARY
 
 SET(TileDB_VERSION_H "${TileDB_INCLUDE_DIR}/tiledb/tiledb_version.h")
 IF(TileDB_INCLUDE_DIR AND EXISTS ${TileDB_VERSION_H})
-    SET(TileDB_VERSION 0)
-
     FILE(READ ${TileDB_VERSION_H} TileDB_VERSION_H_CONTENTS)
 
     IF (DEFINED TileDB_VERSION_H_CONTENTS)
@@ -62,8 +60,7 @@ IF(TileDB_INCLUDE_DIR AND EXISTS ${TileDB_VERSION_H})
             message(FATAL_ERROR "TileDB version parsing failed for \"TILEDB_VERSION_PATCH\"")
         endif()
 
-        SET(TileDB_VERSION "${TileDB_VERSION_MAJOR}.${TileDB_VERSION_MINOR}.${TileDB_VERSION_PATCH}"
-                CACHE INTERNAL "The version string for TileDB library")
+	SET(TileDB_VERSION "${TileDB_VERSION_MAJOR}.${TileDB_VERSION_MINOR}.${TileDB_VERSION_PATCH}")
 
         IF (TileDB_VERSION VERSION_LESS TileDB_FIND_VERSION)
             MESSAGE(FATAL_ERROR "TileDB version check failed. Version ${TileDB_VERSION} was found, at least version ${TileDB_FIND_VERSION} is required")

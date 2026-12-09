@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.13)
+cmake_minimum_required(VERSION 3.22.1)
 # This allows us to build standalone without PDAL dependencies
 if(NOT ROOT_DIR)
     project(pdal-docs)

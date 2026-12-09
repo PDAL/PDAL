@@ -14,7 +14,7 @@ We assume you have either {ref}`built or installed<building>` PDAL.
 Begin by creating a file named CMakeLists.txt that contains:
 
 ```cmake
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.22.1)
 project(MY_PDAL_PROJECT)
 find_package(PDAL 1.0.0 REQUIRED CONFIG)
 include_directories(${PDAL_INCLUDE_DIRS})
@@ -28,12 +28,11 @@ target_link_libraries(tutorial PRIVATE ${PDAL_LIBRARIES})
 ## CMakeLists explained
 
 ```cmake
-cmake_minimum_required(VERSION 2.8.12)
+cmake_minimum_required(VERSION 3.22.1)
 ```
 
 The `cmake_minimum_required` command specifies the minimum required version of
-CMake. We use some recent additions to CMake in PDAL that require version
-2.8.12.
+CMake. PDAL requires CMake 3.22.1 or newer.
 
 ```cmake
 project(MY_PDAL_PROJECT)

@@ -59,7 +59,10 @@ function(pdal_target_compile_settings target)
 
         option(PDAL_USE_STATIC_RUNTIME "Use the static runtime" FALSE)
         if (PDAL_USE_STATIC_RUNTIME)
-            target_compile_options(${target} PRIVATE /MT)
+            # With CMake >= 3.15 (CMP0091) the runtime is selected through
+            # this property rather than by /MD or /MT in the compile flags.
+            set_property(TARGET ${target} PROPERTY
+                MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
         endif()
 
     endif()

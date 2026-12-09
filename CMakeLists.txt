@@ -3,7 +3,7 @@
 #
 # (based originally on the libLAS files copyright Mateusz Loskot)
 
-cmake_minimum_required(VERSION 3.13)
+cmake_minimum_required(VERSION 3.22.1)
 
 project(PDAL VERSION 2.10.0 LANGUAGES CXX C)
 string(TOLOWER ${PROJECT_NAME} PROJECT_NAME_LOWER)
@@ -417,28 +417,26 @@ include (${PDAL_CMAKE_DIR}/cpack.cmake)
 
 add_custom_target(dist COMMAND ${CMAKE_MAKE_PROGRAM} package_source)
 
+# A static libpdalcpp needs the vendored static libraries it links to
+# exported alongside it. All targets go into one export() call: a second
+# call for the same file is an error since CMake 3.18 (CMP0103).
+set(PDAL_EXPORT_TARGETS ${PDAL_LIB_NAME})
+if (${PDAL_LIB_TYPE} STREQUAL "STATIC")
+  list(APPEND PDAL_EXPORT_TARGETS
+      ${JSON_SCHEMA_LIB_NAME}
+      ${PDAL_ARBITER_LIB_NAME}
+      ${PDAL_H3_LIB_NAME}
+      ${PDAL_KAZHDAN_LIB_NAME}
+      ${PDAL_LAZPERF_LIB_NAME}
+      ${PDAL_LEPCC_LIB_NAME})
+endif ()
 export(
     TARGETS
-        ${PDAL_LIB_NAME}
+        ${PDAL_EXPORT_TARGETS}
     NAMESPACE
         PDAL::
     FILE
         "${PDAL_BINARY_DIR}/PDALTargets.cmake")
-
-if (${PDAL_LIB_TYPE} STREQUAL "STATIC")
-  export(
-      TARGETS
-          ${JSON_SCHEMA_LIB_NAME}
-          ${PDAL_ARBITER_LIB_NAME}
-          ${PDAL_H3_LIB_NAME}
-          ${PDAL_KAZHDAN_LIB_NAME}
-          ${PDAL_LAZPERF_LIB_NAME}
-          ${PDAL_LEPCC_LIB_NAME}
-      NAMESPACE
-          PDAL::
-      FILE
-          "${PDAL_BINARY_DIR}/PDALTargets.cmake")
-endif ()
 
 install(
     EXPORT
