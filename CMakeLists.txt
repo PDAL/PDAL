@@ -324,6 +324,7 @@ set_target_properties(${PDAL_LIB_NAME} PROPERTIES
     VERSION ${PDAL_BUILD_VERSION}
     SOVERSION ${PDAL_API_VERSION}
     OUTPUT_NAME ${PDALCPP_LIB_OUTPUT_NAME}
+    EXPORT_NAME PDAL
     CLEAN_DIRECT_OUTPUT 1)
 
 # shut off -Wpedantic selectively
@@ -419,6 +420,8 @@ add_custom_target(dist COMMAND ${CMAKE_MAKE_PROGRAM} package_source)
 export(
     TARGETS
         ${PDAL_LIB_NAME}
+    NAMESPACE
+        PDAL::
     FILE
         "${PDAL_BINARY_DIR}/PDALTargets.cmake")
 
@@ -431,6 +434,8 @@ if (${PDAL_LIB_TYPE} STREQUAL "STATIC")
           ${PDAL_KAZHDAN_LIB_NAME}
           ${PDAL_LAZPERF_LIB_NAME}
           ${PDAL_LEPCC_LIB_NAME}
+      NAMESPACE
+          PDAL::
       FILE
           "${PDAL_BINARY_DIR}/PDALTargets.cmake")
 endif ()
@@ -438,6 +443,8 @@ endif ()
 install(
     EXPORT
         PDALTargets
+    NAMESPACE
+        PDAL::
     DESTINATION
         "${CMAKE_INSTALL_LIBDIR}/cmake/PDAL")
 include(${PDAL_CMAKE_DIR}/config.cmake)
