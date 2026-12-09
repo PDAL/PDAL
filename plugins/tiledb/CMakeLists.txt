@@ -27,10 +27,9 @@ PDAL_ADD_PLUGIN(reader_libname reader tiledb
         io/TileDBReader.cpp
         io/TileDBUtils.cpp
     LINK_WITH
-        ${TileDB_LIBRARIES}
+        TileDB::tiledb
         ${PDAL_LIBRARIES}
     INCLUDES
-        ${TileDB_INCLUDE_DIR}
         ${NLOHMANN_INCLUDE_DIR}
 )
 
@@ -42,10 +41,9 @@ PDAL_ADD_PLUGIN(writer_libname writer tiledb
         io/TileDBWriter.cpp
         io/TileDBUtils.cpp
     LINK_WITH
-        ${TileDB_LIBRARIES}
+        TileDB::tiledb
         ${PDAL_LIBRARIES}
     INCLUDES
-        ${TileDB_INCLUDE_DIR}
         ${NLOHMANN_INCLUDE_DIR}
 )
 
@@ -56,9 +54,8 @@ if (WITH_TESTS AND NOT STANDALONE)
             test/TileDBUtilsTest.cpp
             io/TileDBUtils.cpp
         LINK_WITH
-            ${TileDB_LIBRARIES}
+            TileDB::tiledb
         INCLUDES
-            ${TileDB_INCLUDE_DIR}
             ${NLOHMANN_INCLUDE_DIR}
     )
 
@@ -67,9 +64,8 @@ if (WITH_TESTS AND NOT STANDALONE)
             test/TileDBWriterTest.cpp
         LINK_WITH
             ${writer_libname}
-            ${TileDB_LIBRARIES}
+            TileDB::tiledb
         INCLUDES
-            ${TileDB_INCLUDE_DIR}
             ${NLOHMANN_INCLUDE_DIR}
     )
 
@@ -79,9 +75,8 @@ if (WITH_TESTS AND NOT STANDALONE)
         LINK_WITH
             ${reader_libname}
             ${writer_libname}
-            ${TileDB_LIBRARIES}
+            TileDB::tiledb
         INCLUDES
-            ${TileDB_INCLUDE_DIR}
             ${NLOHMANN_INCLUDE_DIR}
     )
 
@@ -92,9 +87,8 @@ if (WITH_TESTS AND NOT STANDALONE)
         LINK_WITH
             ${reader_libname}
             ${writer_libname}
-            ${TileDB_LIBRARIES}
+            TileDB::tiledb
         INCLUDES
-            ${TileDB_INCLUDE_DIR}
             ${NLOHMANN_INCLUDE_DIR}
     )
 
@@ -105,9 +99,8 @@ if (WITH_TESTS AND NOT STANDALONE)
         LINK_WITH
             ${reader_libname}
             ${writer_libname}
-            ${TileDB_LIBRARIES}
+            TileDB::tiledb
         INCLUDES
-            ${TileDB_INCLUDE_DIR}
             ${NLOHMANN_INCLUDE_DIR}
     )
 
@@ -117,9 +110,8 @@ if (WITH_TESTS AND NOT STANDALONE)
         LINK_WITH
             ${reader_libname}
             ${writer_libname}
-            ${TileDB_LIBRARIES}
+            TileDB::tiledb
         INCLUDES
-            ${TileDB_INCLUDE_DIR}
             ${NLOHMANN_INCLUDE_DIR}
     )
 
