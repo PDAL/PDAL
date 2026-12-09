@@ -93,9 +93,6 @@ else()
         if(absl_FOUND)
             find_package(re2 REQUIRED)
 
-            if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.13.0")
-                cmake_policy(SET CMP0079 NEW)
-            endif()
             target_compile_definitions(gtest PUBLIC GTEST_HAS_ABSL=1)
             target_compile_definitions(gtest_main PUBLIC GTEST_HAS_ABSL=1)
             target_link_libraries(gtest PRIVATE absl::algorithm

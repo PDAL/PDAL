@@ -38,7 +38,7 @@ A simple macro, `PDAL_CREATE_PLUGIN`,  is now provided with PDAL that makes it e
 to build a plugin. You can use the macro by creating a file called CMakeLists.txt like this:
 
 ```
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.22.1)
 project(MY_READER LANGUAGES CXX)
 find_package(PDAL REQUIRED)
 
