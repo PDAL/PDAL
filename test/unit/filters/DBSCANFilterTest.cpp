@@ -214,3 +214,18 @@ TEST(DBSCANFilterTest, pipelineSkipsEmptyView)
     ASSERT_EQ(1u, out->size());
     EXPECT_EQ(-1, out->getFieldAs<int64_t>(Id::ClusterID, 0));
 }
+
+TEST(DBSCANFilterTest, rejectsClusterIdDimension)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z, Id::ClusterID});
+    BufferReader reader;
+    Options opts;
+    opts.add("dimensions", "X,Y,ClusterID");
+    DBSCANFilter filter;
+    filter.setInput(reader);
+    filter.setOptions(opts);
+    EXPECT_THROW(filter.prepare(table), pdal_error);
+}

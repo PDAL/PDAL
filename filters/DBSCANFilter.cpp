@@ -89,6 +89,10 @@ void DBSCANFilter::prepared(PointTableRef table)
                 throwError("Invalid dimension '" + s +
                            "' specified for "
                            "'dimensions' option.");
+            if (id == Id::ClusterID)
+                throwError("'dimensions' cannot include ClusterID. To cluster "
+                           "within existing groups, use filters.groupby with "
+                           "dimension=ClusterID before filters.dbscan.");
             m_dimIdList.push_back(id);
         }
     }
