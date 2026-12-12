@@ -40,7 +40,6 @@
 #include <pdal/KDIndex.hpp>
 
 #include <string>
-#include <unordered_set>
 
 namespace pdal
 {
@@ -108,6 +107,7 @@ void DBSCANFilter::filter(PointView& view)
     for (PointId idx = 0; idx < view.size(); ++idx)
         view.setField(Id::ClusterID, idx, -2);
 
+    PointIdList stack;
     int64_t cluster_label = 0;
     for (PointId idx = 0; idx < view.size(); ++idx)
     {
@@ -124,45 +124,32 @@ void DBSCANFilter::filter(PointView& view)
             continue;
         }
 
-        // Initialize some bookkeeping to track which neighbors have been
-        // considered for addition to the current cluster.
-        std::unordered_set<PointId> neighbors_next(neighbors.begin(),
-                                                   neighbors.end());
-        std::unordered_set<PointId> neighbors_visited;
-        neighbors_visited.insert(idx);
-
-        // Unlabeled point encountered; assign cluster label.
         view.setField(Id::ClusterID, idx, cluster_label);
 
-        // Consider all neighbors.
-        while (!neighbors_next.empty())
+        auto addNeighbors = [&](const PointIdList& ids)
         {
-            // Select first neighbor and move it to the visited set.
-            PointId p = *neighbors_next.begin();
-            neighbors_next.erase(neighbors_next.begin());
-            neighbors_visited.insert(p);
+            for (PointId q : ids)
+            {
+                const auto label = view.getFieldAs<int64_t>(Id::ClusterID, q);
+                if (label >= 0)
+                    continue;
 
-            // Reassign cluster label to neighbor previously marked as noise.
-            if (view.getFieldAs<int64_t>(Id::ClusterID, p) == -1)
-                view.setField(Id::ClusterID, p, cluster_label);
+                // Label on discovery so each point is pushed at most once.
+                // Previous noise joins the cluster but cannot expand it.
+                view.setField(Id::ClusterID, q, cluster_label);
+                if (label == -2)
+                    stack.push_back(q);
+            }
+        };
 
-            // Neighbor has already been labeled, so move on to next.
-            if (view.getFieldAs<int64_t>(Id::ClusterID, p) != -2)
-                continue;
-
-            // Assign cluster label to neighbor.
-            view.setField(Id::ClusterID, p, cluster_label);
-
-            // Only core points expand the cluster.
+        addNeighbors(neighbors);
+        while (!stack.empty())
+        {
+            PointId p = stack.back();
+            stack.pop_back();
             PointIdList p_neighbors = kdfi.radius(p, m_eps);
             if (p_neighbors.size() >= m_minPoints)
-            {
-                for (PointId q : p_neighbors)
-                {
-                    if (neighbors_visited.count(q) == 0)
-                        neighbors_next.insert(q);
-                }
-            }
+                addNeighbors(p_neighbors);
         }
 
         cluster_label++;
