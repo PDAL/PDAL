@@ -92,6 +92,43 @@ TEST(DBSCANFilterTest, clusterLabels)
     }
 }
 
+TEST(DBSCANFilterTest, sharedBorder)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+    BufferReader reader;
+    Options opts;
+    opts.add("eps", 1.0);
+    opts.add("min_points", 4);
+    DBSCANFilter filter;
+    filter.setInput(reader);
+    filter.setOptions(opts);
+    filter.prepare(table);
+
+    // Expansion from x=3 reaches the origin through several core points.
+    // The origin sees only itself and +/-0.75. It belongs to the first
+    // cluster and must neither join the two groups nor change labels.
+    const double x[] = {3, 3, 3, 2.25, 1.5, 1.5, .75,
+        0, -.75, -1.5, -1.5, -1.5};
+    PointViewPtr view(new PointView(table));
+    for (PointId i = 0; i < 12; ++i)
+    {
+        view->setField(Id::X, i, x[i]);
+        view->setField(Id::Y, i, 0);
+        view->setField(Id::Z, i, 0);
+    }
+    reader.addView(view);
+
+    PointViewSet views = filter.execute(table);
+    ASSERT_EQ(1u, views.size());
+    PointViewPtr out = *views.begin();
+    ASSERT_EQ(12u, out->size());
+    for (PointId i = 0; i < out->size(); ++i)
+        EXPECT_EQ(i < 8 ? 0 : 1, out->getFieldAs<int64_t>(Id::ClusterID, i));
+}
+
 TEST(DBSCANFilterTest, selectedDimensions)
 {
     using namespace Dimension;
