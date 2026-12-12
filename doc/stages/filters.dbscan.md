@@ -50,6 +50,9 @@ eps
 dimensions
 
 : Comma-separated string indicating dimensions to use for clustering. \[Default: X,Y,Z\]
+  `ClusterID` is an output dimension and cannot be used here. To cluster
+  within existing groups, apply {ref}`filters.groupby` with
+  `dimension=ClusterID` before DBSCAN.
 
 ```{include} filter_opts.md
 ```
