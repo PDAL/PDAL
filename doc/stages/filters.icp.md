@@ -66,6 +66,9 @@ The metadata output might start something like:
         }
 ```
 
+The `transform` and `composed` matrices are written in row-major order, the same
+order that `filters.transformation` uses.
+
 To apply this transformation to other points, the `centroid` and `transform`
 metadata items can by used with `filters.transformation` in another pipeline.  First,
 move the centroid of the points to (0,0,0), then apply the transform, then move
@@ -107,6 +110,14 @@ The `composed` metadata matrix is a composition of the three transformation step
 ```
 
 ## Options
+
+init
+
+: Initial guess of the transformation from the moving points to the fixed
+  points, as 16 space-separated values in row-major order. The bottom row must
+  be `0 0 0 1`. Like the `transform` metadata, and unlike `composed`, it applies
+  to coordinates that have had the centroid of the fixed points subtracted.
+  \[Default: identity\]
 
 max_iter
 
