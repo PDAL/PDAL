@@ -292,9 +292,12 @@ TEST(IcpFilterTest, RecoverTranslationWithGuess)
     PointViewSet pointViewSet = filter->execute(table);
 
     MetadataNode root = filter->getMetadata();
+    // The guess is exact, so there is nothing left to correct after the first
+    // iteration. Without the guess a second iteration is needed.
+    EXPECT_EQ(1, root.findChild("iterations").value<int>());
     Eigen::MatrixXd transform =
         root.findChild("transform").value<Eigen::MatrixXd>();
-    double tolerance = 1.5;
+    double tolerance = 1e-6;
     EXPECT_NEAR(-1.0, transform(0, 3), tolerance);
     EXPECT_NEAR(-2.0, transform(1, 3), tolerance);
     EXPECT_NEAR(-3.0, transform(2, 3), tolerance);
