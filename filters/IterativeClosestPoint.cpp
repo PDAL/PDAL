@@ -140,7 +140,8 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
     // be reasonable to alternately accept an initial guess.
     Matrix4d final_transformation;
     if (m_matrixArg->set())
-        final_transformation = Eigen::Map<const Matrix4d>(m_vec.data());
+        final_transformation =
+            Eigen::Map<const Matrix<double, 4, 4, RowMajor>>(m_vec.data());
     else
         final_transformation = Matrix4d::Identity();
 
