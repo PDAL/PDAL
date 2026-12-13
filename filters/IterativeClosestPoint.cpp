@@ -92,6 +92,11 @@ void IterativeClosestPoint::prepared(PointTableRef table)
         if (m_vec.size() != 16)
             throwError("Expecting exactly 16 values in 'init' got " +
                 std::to_string(m_vec.size()));
+        // Catches a transposed matrix, whose translation is in the bottom row.
+        if (m_vec[12] != 0 || m_vec[13] != 0 || m_vec[14] != 0 ||
+                m_vec[15] != 1)
+            throwError("The bottom row of 'init' must be '0 0 0 1'. The matrix "
+                "must be in row-major order.");
     }
 }
 

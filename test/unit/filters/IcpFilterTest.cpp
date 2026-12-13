@@ -483,6 +483,22 @@ TEST(IcpFilterTest, RecoverTranslationWithMalformedGuess)
     EXPECT_THROW(filter->prepare(table), pdal_error);
 }
 
+TEST(IcpFilterTest, TransposedGuess)
+{
+    auto reader1 = newReader();
+    auto reader2 = newReader();
+    auto filter = newFilter();
+    Options icpOptions;
+    // Column-major order puts the translation in the bottom row.
+    icpOptions.add("init", "1 0 0 0 0 1 0 0 0 0 1 0 -1 -2 -3 1");
+    filter->setInput(*reader1);
+    filter->setInput(*reader2);
+    filter->setOptions(icpOptions);
+
+    PointTable table;
+    EXPECT_THROW(filter->prepare(table), pdal_error);
+}
+
 TEST(IcpFilterTest, RecoverRotation)
 {
     auto reader1 = newReader();
