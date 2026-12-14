@@ -56,10 +56,11 @@ private:
     int m_threads;
 
     virtual void addArgs(ProgramArgs& args);
+    virtual void initialize();
     virtual void addDimensions(PointLayoutPtr layout);
     virtual void filter(PointView& view);
 
-    void setMiniball(PointView& view, const PointId& i);
+    void setMiniball(PointView& view, const KD3Index& kdi, const PointId& i);
 };
 
 } // namespace pdal

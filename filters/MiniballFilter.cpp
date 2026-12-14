@@ -44,6 +44,7 @@
 
 #include "private/miniball/Seb.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <thread>
@@ -80,22 +81,30 @@ void MiniballFilter::addDimensions(PointLayoutPtr layout)
     layout->registerDim(Id::Miniball);
 }
 
+void MiniballFilter::initialize()
+{
+    if (m_threads < 1)
+        throwError("Number of threads should be positive.");
+}
+
 void MiniballFilter::filter(PointView& view)
 {
+    const KD3Index& kdi = view.build3dIndex();
+
     point_count_t npoints = view.size();
     point_count_t chunk_size = npoints / m_threads;
     if (npoints % m_threads) chunk_size++;
-    std::vector<std::thread> threadList(m_threads);
+    std::vector<std::thread> threadList;
 
-    for (int t = 0; t < m_threads; t++)
+    for (PointId first = 0; first < npoints; first += chunk_size)
     {
-        threadList[t] = std::thread(
+        PointId last = (std::min)(npoints, first + chunk_size);
+        threadList.emplace_back(
             [&](const PointId start, const PointId end) {
                 for (PointId i = start; i < end; i++)
-                    setMiniball(view, i);
+                    setMiniball(view, kdi, i);
             },
-            t * chunk_size,
-            (t + 1) == m_threads ? npoints : (t + 1) * chunk_size
+            first, last
         );
     }
 
@@ -103,7 +112,8 @@ void MiniballFilter::filter(PointView& view)
         t.join();
 }
 
-void MiniballFilter::setMiniball(PointView& view, const PointId& i)
+void MiniballFilter::setMiniball(PointView& view, const KD3Index& kdi,
+    const PointId& i)
 {
     typedef double FT;
     typedef Seb::Point<FT> Point;
@@ -115,7 +125,6 @@ void MiniballFilter::setMiniball(PointView& view, const PointId& i)
     double Z = view.getFieldAs<double>(Dimension::Id::Z, i);
 
     // Find k-nearest neighbors of i.
-    const KD3Index& kdi = view.build3dIndex();
     PointIdList ni = kdi.neighbors(i, m_knn + 1);
 
     PointVector S;
