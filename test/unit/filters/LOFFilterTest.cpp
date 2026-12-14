@@ -44,13 +44,14 @@ using namespace pdal;
 namespace
 {
 
-// Run filters.lof with the given minpts on one view of XY points.
-PointViewPtr runLOF(const std::vector<std::pair<double, double>>& xy,
-    int minpts)
+// Run filters.lof with the given minpts on one view of XY points. The
+// returned view refers to the table, so the caller must keep the table alive
+// while using the view. Use a new table for each call.
+PointViewPtr runLOF(PointTable& table,
+    const std::vector<std::pair<double, double>>& xy, int minpts)
 {
     using namespace Dimension;
 
-    PointTable table;
     table.layout()->registerDims({Id::X, Id::Y, Id::Z});
 
     PointViewPtr view(new PointView(table));
@@ -125,7 +126,8 @@ TEST(LOFFilterTest, paperDefinitions)
 {
     using namespace Dimension;
 
-    PointViewPtr v = runLOF(
+    PointTable table;
+    PointViewPtr v = runLOF(table,
         {{0, 0}, {1, 0}, {0, 1.2}, {1.1, 1.0}, {0.5, 0.4}, {5, 5}}, 2);
     ASSERT_EQ(6u, v->size());
 
@@ -157,7 +159,8 @@ TEST(LOFFilterTest, line)
     std::vector<std::pair<double, double>> xy;
     for (int i = 0; i < 10; ++i)
         xy.push_back({double(i), 0.0});
-    PointViewPtr v = runLOF(xy, 2);
+    PointTable table;
+    PointViewPtr v = runLOF(table, xy, 2);
     ASSERT_EQ(10u, v->size());
 
     const double lrd[] = {2.0 / 3, 2.0 / 3, 1, 1, 1, 1, 1, 1, 2.0 / 3, 2.0 / 3};
@@ -178,13 +181,17 @@ TEST(LOFFilterTest, minptsRange)
     std::vector<std::pair<double, double>> xy {{0, 0}, {1, 0}, {3, 0}};
 
     // minpts must be positive.
-    EXPECT_THROW(runLOF(xy, 0), pdal_error);
+    PointTable t0;
+    EXPECT_THROW(runLOF(t0, xy, 0), pdal_error);
 
     // Every point needs at least minpts other points in its view.
-    EXPECT_THROW(runLOF(xy, 3), pdal_error);
-    EXPECT_THROW(runLOF(xy, 10), pdal_error);
+    PointTable t3;
+    EXPECT_THROW(runLOF(t3, xy, 3), pdal_error);
+    PointTable t10;
+    EXPECT_THROW(runLOF(t10, xy, 10), pdal_error);
 
-    PointViewPtr v = runLOF(xy, 2);
+    PointTable table;
+    PointViewPtr v = runLOF(table, xy, 2);
     EXPECT_DOUBLE_EQ(3.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 0));
     EXPECT_DOUBLE_EQ(2.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 1));
     EXPECT_DOUBLE_EQ(3.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 2));

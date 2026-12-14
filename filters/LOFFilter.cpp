@@ -80,9 +80,8 @@ void LOFFilter::addDimensions(PointLayoutPtr layout)
 
 void LOFFilter::filter(PointView& view)
 {
+    // Filter::run() skips empty views, so np > 0 here.
     const point_count_t np = view.size();
-    if (np == 0)
-        return;
 
     // The k-distance is undefined unless every point has at least k other
     // points to choose from.

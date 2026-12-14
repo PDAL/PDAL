@@ -22,7 +22,7 @@ ratio of each neighbor's `LocalReachabilityDistance` to the point's own.
 Values near 1 indicate a point with about the same density as its neighbors,
 and values well above 1 indicate an outlier.
 
-Every point view must contain more than [minpts] points.
+Every non-empty point view must contain more than [minpts] points.
 
 In practice, setting the [minpts] parameter appropriately and subsequently
 filtering outliers based on the computed `LocalOutlierFactor` can be
@@ -79,7 +79,8 @@ output.
 minpts
 
 : The number of k nearest neighbors, not counting the point itself. Must be
-  at least 1 and less than the number of points in each view. \[Default: 10\]
+  at least 1 and less than the number of points in each non-empty view.
+  \[Default: 10\]
 
 ```{include} filter_opts.md
 ```
