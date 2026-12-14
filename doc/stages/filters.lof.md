@@ -22,7 +22,9 @@ ratio of each neighbor's `LocalReachabilityDistance` to the point's own.
 Values near 1 indicate a point with about the same density as its neighbors,
 and values well above 1 indicate an outlier.
 
-Every non-empty point view must contain more than [minpts] points.
+Every non-empty point view must contain more than [minpts] points, and every
+point must have at least [minpts] neighbors. A point with a NaN coordinate has
+no neighbors, so it causes an error.
 
 In practice, setting the [minpts] parameter appropriately and subsequently
 filtering outliers based on the computed `LocalOutlierFactor` can be

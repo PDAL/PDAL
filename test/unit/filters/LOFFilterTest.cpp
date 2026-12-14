@@ -32,6 +32,8 @@
 * OF SUCH DAMAGE.
 ****************************************************************************/
 
+#include <limits>
+
 #include <pdal/pdal_test_main.hpp>
 
 #include <filters/LOFFilter.hpp>
@@ -195,4 +197,15 @@ TEST(LOFFilterTest, minptsRange)
     EXPECT_DOUBLE_EQ(3.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 0));
     EXPECT_DOUBLE_EQ(2.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 1));
     EXPECT_DOUBLE_EQ(3.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 2));
+}
+
+// A point with a NaN coordinate has no neighbors, so its neighborhood can't
+// be filled.
+TEST(LOFFilterTest, nanCoordinate)
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    std::vector<std::pair<double, double>> xy {{0, 0}, {2, 0}, {nan, 0}};
+
+    PointTable table;
+    EXPECT_THROW(runLOF(table, xy, 1), pdal_error);
 }

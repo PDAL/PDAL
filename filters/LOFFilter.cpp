@@ -101,6 +101,10 @@ void LOFFilter::filter(PointView& view)
     // normally returned along with them. With coincident points it may come
     // back after the first slot, or not at all, so drop it by ID if present
     // and keep the first k of the rest.
+    //
+    // The search fills only as many slots as it finds neighbors (none at all
+    // for a point with a NaN coordinate), so reset the slots to an invalid ID
+    // before each search and stop at the first one left unfilled.
     log()->get(LogLevel::Debug) << "Computing k-distances...\n";
 
     std::vector<PointId> neighbors(np * k);
@@ -110,10 +114,11 @@ void LOFFilter::filter(PointView& view)
     std::vector<double> sqr_dists(k + 1);
     for (PointId i = 0; i < np; ++i)
     {
+        std::fill(indices.begin(), indices.end(), np);
         index.knnSearch(i, k + 1, &indices, &sqr_dists);
 
         size_t n = 0;
-        for (size_t j = 0; j < k + 1 && n < k; ++j)
+        for (size_t j = 0; j < k + 1 && n < k && indices[j] != np; ++j)
         {
             if (indices[j] == i)
                 continue;
@@ -121,6 +126,10 @@ void LOFFilter::filter(PointView& view)
             dists[i * k + n] = std::sqrt(sqr_dists[j]);
             ++n;
         }
+        if (n < k)
+            throwError("Found only " + std::to_string(n) + " of " +
+                std::to_string(k) + " neighbors for point " +
+                std::to_string(i) + ". Check for NaN coordinates.");
         kdist[i] = dists[i * k + k - 1];
         view.setField(Id::NNDistance, i, kdist[i]);
     }
