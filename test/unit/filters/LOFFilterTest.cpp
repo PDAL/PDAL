@@ -54,22 +54,22 @@ PointViewPtr runLOF(PointTable& table,
 
     table.layout()->registerDims({Id::X, Id::Y, Id::Z});
 
+    Options opts;
+    opts.add("minpts", minpts);
+    BufferReader reader;
+    LOFFilter filter;
+    filter.setInput(reader);
+    filter.setOptions(opts);
+    filter.prepare(table);
+
+    // Add points only after prepare() has registered the filter's dimensions.
     PointViewPtr view(new PointView(table));
     for (PointId i = 0; i < xy.size(); ++i)
     {
         view->setField(Id::X, i, xy[i].first);
         view->setField(Id::Y, i, xy[i].second);
     }
-
-    BufferReader reader;
     reader.addView(view);
-
-    Options opts;
-    opts.add("minpts", minpts);
-    LOFFilter filter;
-    filter.setInput(reader);
-    filter.setOptions(opts);
-    filter.prepare(table);
 
     PointViewSet viewSet = filter.execute(table);
     EXPECT_EQ(1u, viewSet.size());
