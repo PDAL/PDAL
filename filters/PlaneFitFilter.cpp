@@ -58,7 +58,7 @@ using namespace Eigen;
 static StaticPluginInfo const s_info
 {
     "filters.planefit",
-    "Plane Fit (Kutz et al., 2003)",
+    "Plane Fit (Weyrich et al., 2004)",
     "https://pdal.org/stages/filters.planefit.html"
 };
 
