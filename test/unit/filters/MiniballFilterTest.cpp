@@ -39,6 +39,8 @@
 #include <pdal/PointView.hpp>
 #include <pdal/pdal_test_main.hpp>
 
+#include <vector>
+
 using namespace pdal;
 
 TEST(MiniballFilterTest, BasicTest)
@@ -135,4 +137,71 @@ TEST(MiniballFilterTest, NonZeroTest)
     Id miniball = table.layout()->findDim("Miniball");
 
     ASSERT_FLOAT_EQ(0.46410162f, outView->getFieldAs<float>(miniball, 0));
+}
+
+namespace
+{
+
+std::vector<double> scoresWithThreads(int threads)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    BufferReader br;
+    MiniballFilter filter;
+    Options opts;
+    opts.add("knn", 4);
+    opts.add("threads", threads);
+    filter.setInput(br);
+    filter.setOptions(opts);
+    filter.prepare(table);
+
+    PointViewPtr src(new PointView(table));
+    for (PointId i = 0; i < 10; ++i)
+    {
+        src->setField(Id::X, i, (double)i);
+        src->setField(Id::Y, i, (double)((i * i) % 7));
+        src->setField(Id::Z, i, (double)((i * 3) % 5));
+    }
+    br.addView(src);
+
+    PointViewSet viewSet = filter.execute(table);
+    PointViewPtr outView = *viewSet.begin();
+
+    std::vector<double> scores;
+    for (PointId i = 0; i < outView->size(); ++i)
+        scores.push_back(outView->getFieldAs<double>(Id::Miniball, i));
+    return scores;
+}
+
+} // unnamed namespace
+
+// More threads than the view can split evenly (10 points, 8 threads) used to
+// hand some threads ranges past the end of the view.
+TEST(MiniballFilterTest, SmallViewManyThreads)
+{
+    std::vector<double> expected = scoresWithThreads(1);
+    std::vector<double> actual = scoresWithThreads(8);
+
+    ASSERT_EQ(10u, actual.size());
+    for (size_t i = 0; i < expected.size(); ++i)
+        EXPECT_DOUBLE_EQ(expected[i], actual[i]) << "point " << i;
+}
+
+TEST(MiniballFilterTest, ZeroThreads)
+{
+    PointTable table;
+    table.layout()->registerDims(
+        {Dimension::Id::X, Dimension::Id::Y, Dimension::Id::Z});
+
+    BufferReader br;
+    MiniballFilter filter;
+    Options opts;
+    opts.add("threads", 0);
+    filter.setInput(br);
+    filter.setOptions(opts);
+
+    EXPECT_THROW(filter.prepare(table), pdal_error);
 }
