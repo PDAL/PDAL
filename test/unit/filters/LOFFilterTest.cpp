@@ -41,6 +41,42 @@
 
 using namespace pdal;
 
+namespace
+{
+
+// Run filters.lof with the given minpts on one view of XY points.
+PointViewPtr runLOF(const std::vector<std::pair<double, double>>& xy,
+    int minpts)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    PointViewPtr view(new PointView(table));
+    for (PointId i = 0; i < xy.size(); ++i)
+    {
+        view->setField(Id::X, i, xy[i].first);
+        view->setField(Id::Y, i, xy[i].second);
+    }
+
+    BufferReader reader;
+    reader.addView(view);
+
+    Options opts;
+    opts.add("minpts", minpts);
+    LOFFilter filter;
+    filter.setInput(reader);
+    filter.setOptions(opts);
+    filter.prepare(table);
+
+    PointViewSet viewSet = filter.execute(table);
+    EXPECT_EQ(1u, viewSet.size());
+    return *viewSet.begin();
+}
+
+} // unnamed namespace
+
 TEST(LOFFilterTest, multipleViews)
 {
     using namespace Dimension;
@@ -78,4 +114,78 @@ TEST(LOFFilterTest, multipleViews)
             EXPECT_DOUBLE_EQ(expected, v->getFieldAs<double>(Id::NNDistance, i));
         }
     }
+}
+
+// Expected values follow Definitions 3-7 of Breunig et al. (2000), where a
+// point's neighborhood does not include the point itself. They match
+// scikit-learn's LocalOutlierFactor(n_neighbors=2) to within 6e-10. None of
+// these neighborhoods has a tie at the k-distance, so the result does not
+// depend on the order of the k-d tree.
+TEST(LOFFilterTest, paperDefinitions)
+{
+    using namespace Dimension;
+
+    PointViewPtr v = runLOF(
+        {{0, 0}, {1, 0}, {0, 1.2}, {1.1, 1.0}, {0.5, 0.4}, {5, 5}}, 2);
+    ASSERT_EQ(6u, v->size());
+
+    const double kdist[] = {1.0, 1.0, 1.118033988749895, 1.004987562112089,
+                            0.6403124237432849, 6.2801273872430325};
+    const double lrd[] = {1.2192799195142885, 1.2192799195142885,
+                          0.9701993085790804, 1.0790305150912551, 1.0,
+                          0.16853859000186247};
+    const double lof[] = {0.9100781059358212, 0.9100781059358212,
+                          1.0714450611885766, 1.0283675431211512,
+                          1.2192799195142885, 6.079408352851683};
+    const double tol = 1e-9;
+
+    for (PointId i = 0; i < v->size(); ++i)
+    {
+        EXPECT_NEAR(kdist[i], v->getFieldAs<double>(Id::NNDistance, i), tol);
+        EXPECT_NEAR(lrd[i],
+            v->getFieldAs<double>(Id::LocalReachabilityDistance, i), tol);
+        EXPECT_NEAR(lof[i],
+            v->getFieldAs<double>(Id::LocalOutlierFactor, i), tol);
+    }
+}
+
+// Ten points spaced one unit apart along X, minpts = 2.
+TEST(LOFFilterTest, line)
+{
+    using namespace Dimension;
+
+    std::vector<std::pair<double, double>> xy;
+    for (int i = 0; i < 10; ++i)
+        xy.push_back({double(i), 0.0});
+    PointViewPtr v = runLOF(xy, 2);
+    ASSERT_EQ(10u, v->size());
+
+    const double lrd[] = {2.0 / 3, 2.0 / 3, 1, 1, 1, 1, 1, 1, 2.0 / 3, 2.0 / 3};
+    const double lof[] = {1.25, 1.25, 5.0 / 6, 1, 1, 1, 1, 5.0 / 6, 1.25, 1.25};
+    const double tol = 1e-12;
+
+    for (PointId i = 0; i < v->size(); ++i)
+    {
+        EXPECT_NEAR(lrd[i],
+            v->getFieldAs<double>(Id::LocalReachabilityDistance, i), tol);
+        EXPECT_NEAR(lof[i],
+            v->getFieldAs<double>(Id::LocalOutlierFactor, i), tol);
+    }
+}
+
+TEST(LOFFilterTest, minptsRange)
+{
+    std::vector<std::pair<double, double>> xy {{0, 0}, {1, 0}, {3, 0}};
+
+    // minpts must be positive.
+    EXPECT_THROW(runLOF(xy, 0), pdal_error);
+
+    // Every point needs at least minpts other points in its view.
+    EXPECT_THROW(runLOF(xy, 3), pdal_error);
+    EXPECT_THROW(runLOF(xy, 10), pdal_error);
+
+    PointViewPtr v = runLOF(xy, 2);
+    EXPECT_DOUBLE_EQ(3.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 0));
+    EXPECT_DOUBLE_EQ(2.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 1));
+    EXPECT_DOUBLE_EQ(3.0, v->getFieldAs<double>(Dimension::Id::NNDistance, 2));
 }
