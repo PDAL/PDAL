@@ -95,8 +95,10 @@ private:
     virtual void write(const PointViewPtr view);
     virtual void done(PointTableRef table);
     virtual void addDimensions(PointLayoutPtr);
+    virtual void spatialReferenceChanged(const SpatialReference& srs);
 
     void setupFileHeader();
+    void addSpatialReference(const SpatialReference& srs);
 
     void setupWriter();
 
@@ -116,5 +118,8 @@ private:
 
     // Bounds
     BOX3D m_bbox;
+
+    // Coordinate reference system of the file
+    SpatialReference m_srs;
 };
 } // namespace pdal
