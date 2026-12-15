@@ -196,6 +196,23 @@ void E57Reader::initialize()
 
         m_data3D.reset(new VectorNode(root.get("/data3D")));
 
+        // The whole file has one coordinate reference system, as WKT.
+        if (root.isDefined("coordinateMetadata") &&
+            root.get("coordinateMetadata").type() == TypeString)
+        {
+            std::string wkt =
+                StringNode(root.get("coordinateMetadata")).value();
+            try
+            {
+                setSpatialReference(SpatialReference(wkt));
+            }
+            catch (pdal_error& e)
+            {
+                log()->get(LogLevel::Warning) << "Ignoring the coordinate "
+                    "metadata of the file: " << e.what() << std::endl;
+            }
+        }
+
     }
     catch (E57Exception& e)
     {
@@ -239,6 +256,7 @@ QuickInfo E57Reader::inspect()
         qi.m_bounds.grow(scan.getBoundingBox());
     }
 
+    qi.m_srs = getSpatialReference();
     qi.m_valid = true;
     return qi;
 }
