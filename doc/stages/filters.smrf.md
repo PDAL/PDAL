@@ -17,6 +17,33 @@ kernelspec:
 The **Simple Morphological Filter (SMRF)** classifies ground points based
 on the approach outlined in {cite:p}`pingel2013improved`.
 
+The filter grids the minimum Z value of the selected returns, runs a
+progressive morphological opening over that surface to flag object cells,
+fills the gaps to form a provisional DEM, and then labels each point as ground
+if it lies within `threshold + scalar * slope` of that DEM.
+
+## Differences from the paper
+
+PDAL follows the four stages of the published algorithm, with a few
+simplifications. These affect results, so outputs will not exactly reproduce
+the numbers reported in the paper.
+
+- **Structuring element.** The paper uses a disk. PDAL uses a diamond
+  (repeated 4-neighbour erosion and dilation), which removes slightly less for
+  a given `window`, especially for diagonally oriented features.
+- **Filling empty cells.** The paper fills gaps with spring-metaphor
+  inpainting. PDAL fills each empty cell with the average of the 8 nearest
+  non-empty cells, which the paper reports as performing nearly as well.
+- **Elevation and slope at each point.** The paper interpolates the
+  provisional DEM and its slope at each point (cubic spline). PDAL uses the
+  value of the cell that contains the point.
+- **Default `window`.** The paper's 18 m was paired with a 1 m cell. PDAL
+  defaults to `18 * cell`, so the window stays 18 cells whatever the map units
+  are. Set `window` explicitly if you change `cell` and want a fixed distance.
+- **Returns.** The paper recommends using first and last returns. PDAL
+  defaults to `returns` of "last, only". Points that are not processed keep
+  their existing classification.
+
 ```{eval-rst}
 .. embed::
 ```
@@ -110,7 +137,12 @@ classbits
 
 cut
 
-: Cut net size (`cut=0` skips the net cutting step). \[Default: 0.0\]
+: Spacing of the cut net, in map units. Useful for removing very large
+  buildings in rugged terrain. Cells along a grid of lines spaced `cut` apart
+  are replaced with a morphological opening of radius `2 * ceil(cut / cell)`
+  cells, and those cells are always interpolated in the provisional DEM. This
+  follows Pingel's reference implementation. (`cut=0` skips the net cutting
+  step.) \[Default: 0.0\]
 
 dir
 
@@ -127,19 +159,25 @@ returns
 
 scalar
 
-: Elevation scalar. \[Default: **1.25**\]
+: Elevation scaling factor, applied to the slope (rise over run) of the
+  provisional DEM. A point is ground if its vertical distance to the DEM is at
+  most `threshold + scalar * slope`. \[Default: **1.25**\]
 
 slope
 
-: Slope (rise over run). \[Default: **0.15**\]
+: Slope tolerance (rise over run) for the progressive filter. At a window
+  radius of `r` cells, a cell is flagged as an object if the opening lowers it
+  by more than `slope * r * cell`. \[Default: **0.15**\]
 
 threshold
 
-: Elevation threshold. \[Default: **0.5**\]
+: Elevation threshold, in map units. See `scalar`. \[Default: **0.5**\]
 
 window
 
-: Max window size. \[Default: **18.0**\]
+: Maximum window radius, in map units. The progressive filter grows the
+  window one cell at a time up to `ceil(window / cell)` cells.
+  \[Default: **18 \* cell**\]
 
 ```{include} ground_cls_opts.md
 ```
