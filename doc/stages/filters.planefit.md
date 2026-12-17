@@ -55,7 +55,7 @@ knn
 
 threads
 
-: The number of threads to use. Only valid in {ref}`standard mode <processing_modes>`. \[Default: 1\]
+: The number of threads to use, which must be positive. Only valid in {ref}`standard mode <processing_modes>`. \[Default: 1\]
 
 ```{include} filter_opts.md
 ```
