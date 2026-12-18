@@ -160,14 +160,13 @@ Utils::StatusWithReason BoolNode::prepare(PointLayoutPtr l)
 
 Result BoolNode::eval(PointRef& p) const
 {
-    bool l = m_left->eval(p).m_bval;
-    bool r = m_right->eval(p).m_bval;
+    bool left = m_left->eval(p).m_bval;
     switch (type())
     {
     case NodeType::And:
-        return l && r;
+        return left && m_right->eval(p).m_bval;
     case NodeType::Or:
-        return l || r;
+        return left || m_right->eval(p).m_bval;
     default:
         break;
     }
