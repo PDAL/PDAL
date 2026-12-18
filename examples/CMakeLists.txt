@@ -3,7 +3,7 @@
 # a PDAL installation.
 #
 
-cmake_minimum_required(VERSION 3.13)
+cmake_minimum_required(VERSION 3.22.1)
 project(PdalExamples)
 set(PDAL_EXAMPLES 1)
 include(FeatureSummary)
