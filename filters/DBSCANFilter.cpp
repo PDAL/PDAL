@@ -89,6 +89,10 @@ void DBSCANFilter::prepared(PointTableRef table)
                 throwError("Invalid dimension '" + s +
                            "' specified for "
                            "'dimensions' option.");
+            if (id == Id::ClusterID)
+                throwError("'dimensions' cannot include ClusterID. To cluster "
+                           "within existing groups, use filters.groupby with "
+                           "dimension=ClusterID before filters.dbscan.");
             m_dimIdList.push_back(id);
         }
     }
@@ -100,16 +104,10 @@ void DBSCANFilter::filter(PointView& view)
     KDFlexIndex kdfi(view, m_dimIdList);
     kdfi.build();
 
-    // First pass through point cloud precomputes neighbor indices and
-    // initializes ClusterID to -2.
-    std::vector<PointIdList> neighbors(view.size());
+    // Mark all points as unvisited (-2).
     for (PointId idx = 0; idx < view.size(); ++idx)
-    {
-        neighbors[idx] = kdfi.radius(idx, m_eps);
         view.setField(Id::ClusterID, idx, -2);
-    }
 
-    // Second pass through point cloud performs DBSCAN clustering.
     int64_t cluster_label = 0;
     for (PointId idx = 0; idx < view.size(); ++idx)
     {
@@ -119,7 +117,8 @@ void DBSCANFilter::filter(PointView& view)
 
         // Density of the neighborhood does not meet minimum number of points
         // constraint, label as noise.
-        if (neighbors[idx].size() < m_minPoints)
+        PointIdList neighbors = kdfi.radius(idx, m_eps);
+        if (neighbors.size() < m_minPoints)
         {
             view.setField(Id::ClusterID, idx, -1);
             continue;
@@ -127,8 +126,8 @@ void DBSCANFilter::filter(PointView& view)
 
         // Initialize some bookkeeping to track which neighbors have been
         // considered for addition to the current cluster.
-        std::unordered_set<PointId> neighbors_next(neighbors[idx].begin(),
-                                                   neighbors[idx].end());
+        std::unordered_set<PointId> neighbors_next(neighbors.begin(),
+                                                   neighbors.end());
         std::unordered_set<PointId> neighbors_visited;
         neighbors_visited.insert(idx);
 
@@ -154,12 +153,11 @@ void DBSCANFilter::filter(PointView& view)
             // Assign cluster label to neighbor.
             view.setField(Id::ClusterID, p, cluster_label);
 
-            // If density of neighbor's neighborhood is sufficient, add it's
-            // neighbors to the set of neighbors to consider if they are not
-            // already.
-            if (neighbors[p].size() >= m_minPoints)
+            // Only core points expand the cluster.
+            PointIdList p_neighbors = kdfi.radius(p, m_eps);
+            if (p_neighbors.size() >= m_minPoints)
             {
-                for (PointId q : neighbors[p])
+                for (PointId q : p_neighbors)
                 {
                     if (neighbors_visited.count(q) == 0)
                         neighbors_next.insert(q);

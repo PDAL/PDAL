@@ -385,6 +385,7 @@ PDAL_ADD_TEST(pdal_filters_geomdistance_test
         GDAL::GDAL
 )
 PDAL_ADD_TEST(pdal_filters_csf_test FILES filters/CSFilterTest.cpp)
+PDAL_ADD_TEST(pdal_filters_dbscan_test FILES filters/DBSCANFilterTest.cpp)
 PDAL_ADD_TEST(pdal_filters_decimation_test FILES
     filters/DecimationFilterTest.cpp)
 PDAL_ADD_TEST(pdal_filters_delaunay_test FILES filters/DelaunayFilterTest.cpp)
