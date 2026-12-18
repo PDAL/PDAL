@@ -40,7 +40,6 @@
 #include <pdal/KDIndex.hpp>
 
 #include <string>
-#include <unordered_set>
 
 namespace pdal
 {
@@ -89,6 +88,10 @@ void DBSCANFilter::prepared(PointTableRef table)
                 throwError("Invalid dimension '" + s +
                            "' specified for "
                            "'dimensions' option.");
+            if (id == Id::ClusterID)
+                throwError("'dimensions' cannot include ClusterID. To cluster "
+                           "within existing groups, use filters.groupby with "
+                           "dimension=ClusterID before filters.dbscan.");
             m_dimIdList.push_back(id);
         }
     }
@@ -100,16 +103,11 @@ void DBSCANFilter::filter(PointView& view)
     KDFlexIndex kdfi(view, m_dimIdList);
     kdfi.build();
 
-    // First pass through point cloud precomputes neighbor indices and
-    // initializes ClusterID to -2.
-    std::vector<PointIdList> neighbors(view.size());
+    // Mark all points as unvisited (-2).
     for (PointId idx = 0; idx < view.size(); ++idx)
-    {
-        neighbors[idx] = kdfi.radius(idx, m_eps);
         view.setField(Id::ClusterID, idx, -2);
-    }
 
-    // Second pass through point cloud performs DBSCAN clustering.
+    PointIdList stack;
     int64_t cluster_label = 0;
     for (PointId idx = 0; idx < view.size(); ++idx)
     {
@@ -119,52 +117,39 @@ void DBSCANFilter::filter(PointView& view)
 
         // Density of the neighborhood does not meet minimum number of points
         // constraint, label as noise.
-        if (neighbors[idx].size() < m_minPoints)
+        PointIdList neighbors = kdfi.radius(idx, m_eps);
+        if (neighbors.size() < m_minPoints)
         {
             view.setField(Id::ClusterID, idx, -1);
             continue;
         }
 
-        // Initialize some bookkeeping to track which neighbors have been
-        // considered for addition to the current cluster.
-        std::unordered_set<PointId> neighbors_next(neighbors[idx].begin(),
-                                                   neighbors[idx].end());
-        std::unordered_set<PointId> neighbors_visited;
-        neighbors_visited.insert(idx);
-
-        // Unlabeled point encountered; assign cluster label.
         view.setField(Id::ClusterID, idx, cluster_label);
 
-        // Consider all neighbors.
-        while (!neighbors_next.empty())
+        auto addNeighbors = [&](const PointIdList& ids)
         {
-            // Select first neighbor and move it to the visited set.
-            PointId p = *neighbors_next.begin();
-            neighbors_next.erase(neighbors_next.begin());
-            neighbors_visited.insert(p);
-
-            // Reassign cluster label to neighbor previously marked as noise.
-            if (view.getFieldAs<int64_t>(Id::ClusterID, p) == -1)
-                view.setField(Id::ClusterID, p, cluster_label);
-
-            // Neighbor has already been labeled, so move on to next.
-            if (view.getFieldAs<int64_t>(Id::ClusterID, p) != -2)
-                continue;
-
-            // Assign cluster label to neighbor.
-            view.setField(Id::ClusterID, p, cluster_label);
-
-            // If density of neighbor's neighborhood is sufficient, add it's
-            // neighbors to the set of neighbors to consider if they are not
-            // already.
-            if (neighbors[p].size() >= m_minPoints)
+            for (PointId q : ids)
             {
-                for (PointId q : neighbors[p])
-                {
-                    if (neighbors_visited.count(q) == 0)
-                        neighbors_next.insert(q);
-                }
+                const auto label = view.getFieldAs<int64_t>(Id::ClusterID, q);
+                if (label >= 0)
+                    continue;
+
+                // Label on discovery so each point is pushed at most once.
+                // Previous noise joins the cluster but cannot expand it.
+                view.setField(Id::ClusterID, q, cluster_label);
+                if (label == -2)
+                    stack.push_back(q);
             }
+        };
+
+        addNeighbors(neighbors);
+        while (!stack.empty())
+        {
+            PointId p = stack.back();
+            stack.pop_back();
+            PointIdList p_neighbors = kdfi.radius(p, m_eps);
+            if (p_neighbors.size() >= m_minPoints)
+                addNeighbors(p_neighbors);
         }
 
         cluster_label++;
