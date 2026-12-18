@@ -92,6 +92,11 @@ void IterativeClosestPoint::prepared(PointTableRef table)
         if (m_vec.size() != 16)
             throwError("Expecting exactly 16 values in 'init' got " +
                 std::to_string(m_vec.size()));
+        // Catches a transposed matrix, whose translation is in the bottom row.
+        if (m_vec[12] != 0 || m_vec[13] != 0 || m_vec[14] != 0 ||
+                m_vec[15] != 1)
+            throwError("The bottom row of 'init' must be '0 0 0 1'. The matrix "
+                "must be in row-major order.");
     }
 }
 
@@ -140,7 +145,8 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
     // be reasonable to alternately accept an initial guess.
     Matrix4d final_transformation;
     if (m_matrixArg->set())
-        final_transformation = Eigen::Map<const Matrix4d>(m_vec.data());
+        final_transformation =
+            Eigen::Map<const Matrix<double, 4, 4, RowMajor>>(m_vec.data());
     else
         final_transformation = Matrix4d::Identity();
 
@@ -207,7 +213,7 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
                                      << "dy: " << T.coeff(1, 3) << std::endl;
 
         // Update the final_transformation and log the X and Y translations.
-        final_transformation = final_transformation * T;
+        final_transformation = T * final_transformation;
         log()->get(LogLevel::Debug2)
             << "Cumulative dx: " << final_transformation.coeff(0, 3) << ", "
             << "dy: " << final_transformation.coeff(1, 3) << std::endl;

@@ -292,12 +292,91 @@ TEST(IcpFilterTest, RecoverTranslationWithGuess)
     PointViewSet pointViewSet = filter->execute(table);
 
     MetadataNode root = filter->getMetadata();
+    // The guess is exact, so there is nothing left to correct after the first
+    // iteration. Without the guess a second iteration is needed.
+    EXPECT_EQ(1, root.findChild("iterations").value<int>());
     Eigen::MatrixXd transform =
         root.findChild("transform").value<Eigen::MatrixXd>();
-    double tolerance = 1.5;
+    double tolerance = 1e-6;
     EXPECT_NEAR(-1.0, transform(0, 3), tolerance);
     EXPECT_NEAR(-2.0, transform(1, 3), tolerance);
     EXPECT_NEAR(-3.0, transform(2, 3), tolerance);
+}
+
+// The initial guess has the right rotation (a quarter turn about Z) but no
+// translation. The translation is only recovered if the guess is read in row
+// order and if each ICP step is applied after the current transformation.
+TEST(IcpFilterTest, RecoverTranslationWithRotatedGuess)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    BufferReader reader1;
+    BufferReader reader2;
+
+    // The centroid of the fixed points is the origin.
+    PointViewPtr view1(new PointView(table));
+    view1->setField(Id::X, 0, 10);
+    view1->setField(Id::X, 1, -10);
+    view1->setField(Id::X, 2, 0);
+    view1->setField(Id::X, 3, 0);
+    view1->setField(Id::Y, 0, 0);
+    view1->setField(Id::Y, 1, 5);
+    view1->setField(Id::Y, 2, -10);
+    view1->setField(Id::Y, 3, 5);
+    view1->setField(Id::Z, 0, 0);
+    view1->setField(Id::Z, 1, 0);
+    view1->setField(Id::Z, 2, 5);
+    view1->setField(Id::Z, 3, -5);
+    reader1.addView(view1);
+
+    // A quarter turn about Z then a (1, 2, 3) translation moves these points to
+    // the fixed ones.
+    PointViewPtr view2(new PointView(table));
+    for (PointId i = 0; i < view1->size(); ++i)
+    {
+        view2->setField(Id::X, i, view1->getFieldAs<double>(Id::Y, i) - 2);
+        view2->setField(Id::Y, i, 1 - view1->getFieldAs<double>(Id::X, i));
+        view2->setField(Id::Z, i, view1->getFieldAs<double>(Id::Z, i) - 3);
+    }
+    reader2.addView(view2);
+
+    auto filter = newFilter();
+    Options icpOptions;
+    icpOptions.add("init", "0 -1 0 0 1 0 0 0 0 0 1 0 0 0 0 1");
+    filter->setInput(reader1);
+    filter->setInput(reader2);
+    filter->setOptions(icpOptions);
+
+    filter->prepare(table);
+    PointViewSet pointViewSet = filter->execute(table);
+
+    MetadataNode root = filter->getMetadata();
+    EXPECT_TRUE(root.findChild("converged").value<bool>());
+    Eigen::MatrixXd transform =
+        root.findChild("transform").value<Eigen::MatrixXd>();
+    double tolerance = 1e-6;
+    EXPECT_NEAR(-1.0, transform(0, 1), tolerance);
+    EXPECT_NEAR(1.0, transform(1, 0), tolerance);
+    EXPECT_NEAR(1.0, transform(2, 2), tolerance);
+    EXPECT_NEAR(1.0, transform(0, 3), tolerance);
+    EXPECT_NEAR(2.0, transform(1, 3), tolerance);
+    EXPECT_NEAR(3.0, transform(2, 3), tolerance);
+
+    ASSERT_EQ(1u, pointViewSet.size());
+    PointViewPtr result = *pointViewSet.begin();
+    ASSERT_EQ(view1->size(), result->size());
+    for (PointId i = 0; i < view1->size(); ++i)
+    {
+        EXPECT_NEAR(view1->getFieldAs<double>(Id::X, i),
+                    result->getFieldAs<double>(Id::X, i), tolerance);
+        EXPECT_NEAR(view1->getFieldAs<double>(Id::Y, i),
+                    result->getFieldAs<double>(Id::Y, i), tolerance);
+        EXPECT_NEAR(view1->getFieldAs<double>(Id::Z, i),
+                    result->getFieldAs<double>(Id::Z, i), tolerance);
+    }
 }
 
 //ABELL - This broke when an update happened to Eigen. Not sure why and not sure I want to
@@ -404,6 +483,22 @@ TEST(IcpFilterTest, RecoverTranslationWithMalformedGuess)
     filter->setInput(reader2);
     filter->setOptions(icpOptions);
 
+    EXPECT_THROW(filter->prepare(table), pdal_error);
+}
+
+TEST(IcpFilterTest, TransposedGuess)
+{
+    auto reader1 = newReader();
+    auto reader2 = newReader();
+    auto filter = newFilter();
+    Options icpOptions;
+    // Column-major order puts the translation in the bottom row.
+    icpOptions.add("init", "1 0 0 0 0 1 0 0 0 0 1 0 -1 -2 -3 1");
+    filter->setInput(*reader1);
+    filter->setInput(*reader2);
+    filter->setOptions(icpOptions);
+
+    PointTable table;
     EXPECT_THROW(filter->prepare(table), pdal_error);
 }
 
