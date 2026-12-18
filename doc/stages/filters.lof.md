@@ -9,16 +9,22 @@ described in {cite:p}`breunig2000lof`.
 
 The filter creates three new dimensions, `NNDistance`,
 `LocalReachabilityDistance` and `LocalOutlierFactor`, all of which are
-double-precision floating values. The `NNDistance` dimension records the
-Euclidean distance between a point and it's k-th nearest neighbor (the number
-of k neighbors is set with the [minpts] option). The
-`LocalReachabilityDistance` is the inverse of the mean
-of all reachability distances for a neighborhood of points. This reachability
+double-precision floating values. The neighborhood of a point is its k nearest
+neighbors, not counting the point itself (the number of k neighbors is set
+with the [minpts] option). The `NNDistance` dimension records the Euclidean
+distance between a point and its k-th nearest neighbor. The
+`LocalReachabilityDistance` is the local reachability density: the inverse of
+the mean of all reachability distances for the neighborhood. This reachability
 distance is defined as the max of the Euclidean distance to a neighboring point
 and that neighbor's own previously computed `NNDistance`. Finally, each point
-has a `LocalOutlierFactor` which is the mean of all
-`LocalReachabilityDistance` values for the neighborhood. In each case, the
-neighborhood is the set of k nearest neighbors.
+has a `LocalOutlierFactor`, which is the mean, over the neighborhood, of the
+ratio of each neighbor's `LocalReachabilityDistance` to the point's own.
+Values near 1 indicate a point with about the same density as its neighbors,
+and values well above 1 indicate an outlier.
+
+Every non-empty point view must contain more than [minpts] points, and every
+point must have at least [minpts] neighbors. A point with a NaN coordinate has
+no neighbors, so it causes an error.
 
 In practice, setting the [minpts] parameter appropriately and subsequently
 filtering outliers based on the computed `LocalOutlierFactor` can be
@@ -36,6 +42,14 @@ In earlier PDAL releases (up to v2.2.0), `NNDistance` was stored in the
 `KDistance` Dimemsion.
 ```
 
+```{note}
+In PDAL 2.10 and earlier, each point was counted as one of its own neighbors
+when computing `LocalReachabilityDistance` and `LocalOutlierFactor`, which does
+not match the paper. `NNDistance` is unchanged, but the other two values differ
+from earlier releases, so thresholds on `LocalOutlierFactor` may need to be
+revisited.
+```
+
 ```{eval-rst}
 .. embed::
 ```
@@ -43,8 +57,9 @@ In earlier PDAL releases (up to v2.2.0), `NNDistance` was stored in the
 ## Example
 
 The sample pipeline below computes the LOF with a neighborhood of 20 neighbors,
-followed by a range filter to crop out points whose `LocalOutlierFactor`
-exceeds 1.2 before writing the output.
+followed by an expression filter that keeps only points whose
+`LocalOutlierFactor` is below 1.2, removing likely outliers before writing the
+output.
 
 ```json
 [
@@ -55,7 +70,7 @@ exceeds 1.2 before writing the output.
     },
     {
         "type":"filters.expression",
-        "expression":"LocalOutlierFactor >= 1.2"
+        "expression":"LocalOutlierFactor < 1.2"
     },
     "output.laz"
 ]
@@ -65,7 +80,9 @@ exceeds 1.2 before writing the output.
 
 minpts
 
-: The number of k nearest neighbors. \[Default: 10\]
+: The number of k nearest neighbors, not counting the point itself. Must be
+  at least 1 and less than the number of points in each non-empty view.
+  \[Default: 10\]
 
 ```{include} filter_opts.md
 ```
