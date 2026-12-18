@@ -214,16 +214,35 @@ void E57Writer::ready(PointTableRef table)
         m_dimensionsToWrite.push_back(i->m_name);
     }
 
+    m_srs = SpatialReference();
     setupWriter();
 }
 
 void E57Writer::write(const PointViewPtr view)
 {
+    addSpatialReference(view->spatialReference());
     for (PointId id = 0; id < view->size(); ++id)
     {
         PointRef point = view->point(id);
         processOne(point);
     }
+}
+
+void E57Writer::spatialReferenceChanged(const SpatialReference& srs)
+{
+    addSpatialReference(srs);
+}
+
+// An E57 file has a single coordinate reference system: keep the first one.
+void E57Writer::addSpatialReference(const SpatialReference& srs)
+{
+    if (srs.empty() || srs == m_srs)
+        return;
+    if (m_srs.empty())
+        m_srs = srs;
+    else
+        log()->get(LogLevel::Warning) << "The points have different "
+            "spatial references. Only the first one is written." << std::endl;
 }
 
 bool E57Writer::processOne(PointRef& point)
@@ -245,6 +264,10 @@ void E57Writer::done(PointTableRef table)
     {
         m_chunkWriter->finalise();
     }
+
+    // The spatial reference is only known once the points are written.
+    m_rootNode->set("coordinateMetadata",
+        e57::StringNode(*m_imageFile, m_srs.getWKT()));
 
     // Set bounding boxes on case by case basis
     if (Utils::contains(m_dimensionsToWrite, "colorRed"))
@@ -346,9 +369,6 @@ void E57Writer::setupFileHeader()
     m_rootNode->set("versionMinor", e57::IntegerNode(*m_imageFile, astmMinor));
     m_rootNode->set("e57LibraryVersion",
                     e57::StringNode(*m_imageFile, libraryId));
-
-    // Save a dummy string for coordinate system.
-    m_rootNode->set("coordinateMetadata", e57::StringNode(*m_imageFile, ""));
 
     // Create creationDateTime structure TODO add actual time
     e57::StructureNode creationDateTime = e57::StructureNode(*m_imageFile);

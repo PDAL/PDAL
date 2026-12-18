@@ -220,4 +220,43 @@ TEST(E57WriterTest, testExtraDims)
 
     remove(outfile.c_str());
 }
+
+TEST(E57WriterTest, spatialReference)
+{
+    std::string outfile(Support::temppath("e57_srs.e57"));
+    remove(outfile.c_str());
+
+    Options ro;
+    ro.add("filename", Support::datapath("las/autzen_trim.las"));
+    LasReader r;
+    r.setOptions(ro);
+    {
+        Options wo;
+        wo.add("filename", outfile);
+        E57Writer w;
+        w.setOptions(wo);
+        w.setInput(r);
+
+        PointTable t;
+        w.prepare(t);
+        w.execute(t);
+    }
+    std::string wkt = r.getSpatialReference().getWKT();
+    ASSERT_FALSE(wkt.empty());
+
+    // The WKT is written to the file...
+    {
+        e57::ImageFile imf(outfile, "r");
+        e57::StringNode node(imf.root().get("coordinateMetadata"));
+        EXPECT_EQ(node.value(), wkt);
+    }
+
+    // ...and read back.
+    PointTable t;
+    PointViewSet views = writertest_readE57(outfile, t);
+    ASSERT_EQ(views.size(), 1u);
+    EXPECT_EQ((*views.begin())->spatialReference().getWKT(), wkt);
+
+    remove(outfile.c_str());
+}
 } // namespace pdal
