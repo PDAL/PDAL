@@ -75,6 +75,27 @@ TEST(SlpkReaderTest, read_stream_local)
 }
 
 
+//modified files with bad points/headers
+TEST(SlpkReaderTest, read_bad_files)
+{
+    StageFactory f;
+
+    Options o1;
+    o1.add("filename", Support::datapath("i3s/slpk_nodecap_zero.slpk"));
+    Stage& reader = *f.createStage("readers.slpk");
+    reader.setOptions(o1);
+    reader.setOptions(o1);
+
+    EXPECT_THROW(reader.prepare(table), pdal_error);
+
+    Options o2;
+    o2.add("filename", Support::datapath("i3s/slpk_self_child.slpk"));
+    reader.setOptions(o2);
+    reader.prepare(table);
+
+    EXPECT_THROW(reader.execute(table), pdal_error);
+}
+
 //ABELL - Waiting for test from ESRI
 /**
 TEST(SlpkReaderTest, bounded)

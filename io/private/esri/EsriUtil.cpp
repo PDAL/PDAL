@@ -90,27 +90,30 @@ private:
 };
 
 // Helper function to get size of compressed data
-int getNBytes(ContextWrapper& ctx, const unsigned char* compressed, int nInfo)
+int getNBytes(ContextWrapper& ctx, const unsigned char* compressed, int compSize)
 {
+    int nInfo = lepcc_getBlobInfoSize();
+
     lepcc_blobType bt;
     lepcc::uint32 blobSize = 0;
     lepcc::ErrCode errCode = (lepcc::ErrCode)lepcc_getBlobInfo(ctx,
         compressed, nInfo, &bt, &blobSize);
-    return (errCode == lepcc::ErrCode::Ok) ? (int)blobSize : -1;
+    return (errCode == lepcc::ErrCode::Ok && nInfo < compSize
+        && (int)blobSize < compSize) ? (int)blobSize : -1;
 }
 
 std::vector<lepcc::Point3D> decompressXYZ(std::vector<char>* compData)
 {
-    int nInfo = lepcc_getBlobInfoSize();
     ContextWrapper ctx;
 
     const unsigned char* compressed = reinterpret_cast<const unsigned char*>
         (compData->data());
+    size_t compSize = compData->size();
     lepcc_status stat;
     std::vector<lepcc::Point3D> decVec;
     lepcc::uint32 xyzPts = 0;
 
-    int nBytes = getNBytes(ctx, compressed, nInfo);
+    int nBytes = getNBytes(ctx, compressed, compSize);
     if (nBytes > 0)
     {
         const lepcc::Byte* pByte = compressed;
@@ -132,7 +135,7 @@ std::vector<lepcc::RGB_t> decompressRGB(std::vector<char>* compData)
 {
     const unsigned char* compressed = reinterpret_cast<const unsigned char*>
         (compData->data());
-    int nInfo = lepcc_getBlobInfoSize();
+    size_t compSize = compData->size();
     ContextWrapper ctx;
 
     lepcc_status stat;
@@ -140,7 +143,7 @@ std::vector<lepcc::RGB_t> decompressRGB(std::vector<char>* compData)
 
     lepcc::uint32 nPts = 0;
 
-    int nBytes = getNBytes(ctx, compressed, nInfo);
+    int nBytes = getNBytes(ctx, compressed, compSize);
     if (nBytes > 0)
     {
         const lepcc::Byte* pByte = compressed;
@@ -162,13 +165,13 @@ std::vector<uint16_t> decompressIntensity(std::vector<char>* compData)
 {
     const unsigned char* compressed = reinterpret_cast<const unsigned char*>
         (compData->data());
-    int nInfo = lepcc_getBlobInfoSize();
+    size_t compSize = compData->size();
     ContextWrapper ctx;
 
     lepcc_status stat;
     lepcc::uint32 nPts = 0;
 
-    int nBytes = getNBytes(ctx, compressed, nInfo);
+    int nBytes = getNBytes(ctx, compressed, compSize);
     std::vector<uint16_t> intVec;
     if (nBytes > 0)
     {
