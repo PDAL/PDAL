@@ -39,6 +39,8 @@
 #include <pdal/PointView.hpp>
 #include <pdal/pdal_test_main.hpp>
 
+#include <vector>
+
 using namespace pdal;
 
 TEST(MiniballFilterTest, BasicTest)
@@ -135,4 +137,107 @@ TEST(MiniballFilterTest, NonZeroTest)
     Id miniball = table.layout()->findDim("Miniball");
 
     ASSERT_FLOAT_EQ(0.46410162f, outView->getFieldAs<float>(miniball, 0));
+}
+
+namespace
+{
+
+// Runs the filter on a ten-point view and a four-point view. Every score
+// starts at a sentinel so a point that no worker visits shows up.
+std::vector<std::vector<double>> scoresWithThreads(int threads)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    BufferReader reader;
+    MiniballFilter filter;
+    Options options;
+    options.add("knn", 3);
+    options.add("threads", threads);
+    filter.setOptions(options);
+    filter.setInput(reader);
+    filter.prepare(table);
+
+    PointViewPtr cloud(new PointView(table));
+    for (PointId i = 0; i < 10; ++i)
+    {
+        cloud->setField(Id::X, i, (double)i);
+        cloud->setField(Id::Y, i, (double)((i * i) % 7));
+        cloud->setField(Id::Z, i, (double)((i * 3) % 5));
+        cloud->setField(Id::Miniball, i, -1.0);
+    }
+    PointViewPtr small(new PointView(table));
+    const double xs[] = {0, 1, 0, 1};
+    const double ys[] = {0, 0, 1, 1};
+    const double zs[] = {0, 0, 0, 2};
+    for (PointId i = 0; i < 4; ++i)
+    {
+        small->setField(Id::X, i, xs[i]);
+        small->setField(Id::Y, i, ys[i]);
+        small->setField(Id::Z, i, zs[i]);
+        small->setField(Id::Miniball, i, -1.0);
+    }
+    reader.addView(cloud);
+    reader.addView(small);
+
+    PointViewSet views = filter.execute(table);
+    EXPECT_EQ(views.size(), 2u);
+
+    std::vector<std::vector<double>> scores;
+    for (PointViewPtr v : {cloud, small})
+    {
+        std::vector<double> s;
+        for (PointId i = 0; i < v->size(); ++i)
+            s.push_back(v->getFieldAs<double>(Id::Miniball, i));
+        scores.push_back(s);
+    }
+    return scores;
+}
+
+} // unnamed namespace
+
+// With more threads than points, the old code handed some workers ranges
+// past the end of the view, and workers raced to build the index.
+TEST(MiniballFilterTest, SmallCloudThreadCounts)
+{
+    const std::vector<std::vector<double>> expected = scoresWithThreads(1);
+    ASSERT_EQ(expected.size(), 2u);
+    ASSERT_EQ(expected[0].size(), 10u);
+    ASSERT_EQ(expected[1].size(), 4u);
+    for (const auto& view : expected)
+        for (double score : view)
+            EXPECT_NE(score, -1.0);
+
+    for (int threads : {2, 4, 8, 16})
+    {
+        SCOPED_TRACE(threads);
+        const std::vector<std::vector<double>> actual =
+            scoresWithThreads(threads);
+        ASSERT_EQ(actual.size(), expected.size());
+        for (size_t v = 0; v < expected.size(); ++v)
+        {
+            ASSERT_EQ(actual[v].size(), expected[v].size());
+            for (size_t i = 0; i < expected[v].size(); ++i)
+                EXPECT_DOUBLE_EQ(expected[v][i], actual[v][i])
+                    << "view " << v << " point " << i;
+        }
+    }
+}
+
+TEST(MiniballFilterTest, InvalidThreadCount)
+{
+    for (int threads : {0, -1})
+    {
+        SCOPED_TRACE(threads);
+        PointTable table;
+        BufferReader reader;
+        MiniballFilter filter;
+        Options options;
+        options.add("threads", threads);
+        filter.setOptions(options);
+        filter.setInput(reader);
+        EXPECT_THROW(filter.prepare(table), pdal_error);
+    }
 }
