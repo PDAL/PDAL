@@ -42,6 +42,7 @@
 #include <pdal/KDIndex.hpp>
 #include <pdal/util/ProgramArgs.hpp>
 
+#include <algorithm>
 #include <string>
 #include <thread>
 #include <vector>
@@ -69,8 +70,9 @@ std::string ReciprocityFilter::getName() const
 void ReciprocityFilter::addArgs(ProgramArgs& args)
 {
     args.add("knn", "k-Nearest neighbors", m_knn, 8);
-    args.add("threads", "Number of threads used to run this filter", m_threads,
-             1);
+    args.add("threads",
+        "Number of threads used to run this filter (must be positive)",
+        m_threads, 1);
 }
 
 void ReciprocityFilter::addDimensions(PointLayoutPtr layout)
@@ -78,33 +80,43 @@ void ReciprocityFilter::addDimensions(PointLayoutPtr layout)
     layout->registerDim(Id::Reciprocity);
 }
 
+void ReciprocityFilter::prepared(PointTableRef table)
+{
+    if (m_threads < 1)
+        throwError("The 'threads' option must be positive.");
+}
+
 void ReciprocityFilter::filter(PointView& view)
 {
-    point_count_t npoints = view.size();
-    point_count_t chunk_size = npoints / m_threads;
-    if (npoints % m_threads) chunk_size++;
-    std::vector<std::thread> threadList(m_threads);
+    // Build the shared index before workers access it.
+    const KD3Index& kdi = view.build3dIndex();
+    const point_count_t npoints = view.size();
+    const point_count_t threads = (std::min)(npoints, point_count_t(m_threads));
+    const point_count_t chunkSize = npoints / threads;
+    const point_count_t extra = npoints % threads;
+    std::vector<std::thread> threadList;
+    threadList.reserve(threads);
 
-    for (int t = 0; t < m_threads; t++)
+    PointId start = 0;
+    for (point_count_t t = 0; t < threads; ++t)
     {
-        threadList[t] = std::thread(
-            [&](const PointId start, const PointId end) {
-                for (PointId i = start; i < end; i++)
-                    setReciprocity(view, i);
-            },
-            t * chunk_size,
-            (t + 1) == m_threads ? npoints : (t + 1) * chunk_size
-        );
+        const PointId end = start + chunkSize + (t < extra);
+        threadList.emplace_back([&, start, end]()
+        {
+            for (PointId i = start; i < end; ++i)
+                setReciprocity(view, kdi, i);
+        });
+        start = end;
     }
 
     for (auto& t : threadList)
         t.join();
 }
 
-void ReciprocityFilter::setReciprocity(PointView& view, const PointId& i)
+void ReciprocityFilter::setReciprocity(PointView& view, const KD3Index& kdi,
+    PointId i)
 {
     // Find k-nearest neighbors of i.
-    const KD3Index& kdi = view.build3dIndex();
     PointIdList ni = kdi.neighbors(i, m_knn + 1);
 
     // Initialize number of unidirectional neighbors to 0.

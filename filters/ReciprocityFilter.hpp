@@ -41,6 +41,7 @@
 namespace pdal
 {
 
+class KD3Index;
 class PointLayout;
 class PointView;
 
@@ -60,9 +61,10 @@ private:
 
     virtual void addDimensions(PointLayoutPtr layout);
     virtual void addArgs(ProgramArgs& args);
+    virtual void prepared(PointTableRef table);
     virtual void filter(PointView& view);
 
-    void setReciprocity(PointView& view, const PointId& i);
+    void setReciprocity(PointView& view, const KD3Index& kdi, PointId i);
 };
 
 } // namespace pdal
