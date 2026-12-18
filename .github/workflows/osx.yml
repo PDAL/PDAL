@@ -4,7 +4,9 @@ on:
     push:
         paths-ignore:
             - 'doc/**'
-        branches-ignore: ["dependabot/**"]
+        # Only push builds for long-lived branches; PR branches are built
+        # by the pull_request event, so same-repo PRs don't run twice.
+        branches: ["master", "*-maintenance"]
     pull_request:
         paths-ignore:
             - 'doc/**'
