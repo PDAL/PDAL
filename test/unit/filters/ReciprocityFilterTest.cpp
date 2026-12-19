@@ -83,3 +83,74 @@ TEST(ReciprocityFilterTest, BasicTest)
     ASSERT_FLOAT_EQ(100.0f, outView->getFieldAs<float>(reciprocity, 0));
     ASSERT_FLOAT_EQ(0.0f, outView->getFieldAs<float>(reciprocity, 1));
 }
+
+
+TEST(ReciprocityFilterTest, SmallCloudThreadCounts)
+{
+    using namespace Dimension;
+
+    // Two workers split five points within range, but the old code let them
+    // race to build the index. With four, the third worker's range ran past
+    // the view.
+    for (int threads : {1, 2, 4, 8})
+    {
+        SCOPED_TRACE(threads);
+        PointTable table;
+        table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+        BufferReader reader;
+        ReciprocityFilter filter;
+        Options options;
+        options.add("knn", 3);
+        options.add("threads", threads);
+        filter.setOptions(options);
+        filter.setInput(reader);
+        filter.prepare(table);
+
+        // A sentinel shows any point the workers skip.
+        PointViewPtr cloud(new PointView(table));
+        const double coordinates[] = {10, 11, 12, 18, 0};
+        for (PointId i = 0; i < 5; ++i)
+        {
+            cloud->setField(Id::X, i, coordinates[i]);
+            cloud->setField(Id::Y, i, coordinates[i]);
+            cloud->setField(Id::Z, i, coordinates[i]);
+            cloud->setField(Id::Reciprocity, i, -1.0);
+        }
+        PointViewPtr single(new PointView(table));
+        single->setField(Id::X, 0, 0.0);
+        single->setField(Id::Y, 0, 0.0);
+        single->setField(Id::Z, 0, 0.0);
+        single->setField(Id::Reciprocity, 0, -1.0);
+        reader.addView(cloud);
+        reader.addView(single);
+
+        PointViewSet views = filter.execute(table);
+        ASSERT_EQ(views.size(), 2u);
+        ASSERT_EQ(cloud->size(), 5u);
+        ASSERT_EQ(single->size(), 1u);
+
+        // The four clustered points are each other's three nearest
+        // neighbors. None of the tail point's neighbors has it in return.
+        for (PointId i = 0; i < 5; ++i)
+            EXPECT_DOUBLE_EQ(cloud->getFieldAs<double>(Id::Reciprocity, i),
+                i == 4 ? 100.0 : 0.0);
+        EXPECT_DOUBLE_EQ(single->getFieldAs<double>(Id::Reciprocity, 0), 0.0);
+    }
+}
+
+
+TEST(ReciprocityFilterTest, InvalidThreadCount)
+{
+    for (int threads : {0, -1})
+    {
+        SCOPED_TRACE(threads);
+        PointTable table;
+        BufferReader reader;
+        ReciprocityFilter filter;
+        Options options;
+        options.add("threads", threads);
+        filter.setOptions(options);
+        filter.setInput(reader);
+        EXPECT_THROW(filter.prepare(table), pdal_error);
+    }
+}
