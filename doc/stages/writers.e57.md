@@ -16,7 +16,7 @@ Spherical format points are not supported.
 ```
 
 ```{note}
-The spatial reference of the points is written as WKT to the E57
+The spatial reference of the points is written as WKT1 to the E57
 `coordinateMetadata` field. If the points have several spatial
 references, only the first one is written.
 ```

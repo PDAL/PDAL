@@ -265,9 +265,19 @@ void E57Writer::done(PointTableRef table)
         m_chunkWriter->finalise();
     }
 
-    // The spatial reference is only known once the points are written.
-    m_rootNode->set("coordinateMetadata",
-        e57::StringNode(*m_imageFile, m_srs.getWKT()));
+    // The spatial reference is only known once the points are written. It's
+    // written as WKT1 because the E57 format is older than WKT2.
+    std::string wkt;
+    try
+    {
+        wkt = m_srs.getWKT1();
+    }
+    catch (const pdal_error& e)
+    {
+        log()->get(LogLevel::Warning) << "The spatial reference isn't "
+            "written: " << e.what() << std::endl;
+    }
+    m_rootNode->set("coordinateMetadata", e57::StringNode(*m_imageFile, wkt));
 
     // Set bounding boxes on case by case basis
     if (Utils::contains(m_dimensionsToWrite, "colorRed"))

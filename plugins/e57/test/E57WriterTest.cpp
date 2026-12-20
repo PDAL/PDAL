@@ -226,8 +226,11 @@ TEST(E57WriterTest, spatialReference)
     std::string outfile(Support::temppath("e57_srs.e57"));
     remove(outfile.c_str());
 
+    // A horizontal and a vertical CRS, given as WKT2.
+    std::string wkt2 = SpatialReference("EPSG:32633+5773").getWKT2();
     Options ro;
     ro.add("filename", Support::datapath("las/autzen_trim.las"));
+    ro.add("override_srs", wkt2);
     LasReader r;
     r.setOptions(ro);
     {
@@ -241,21 +244,21 @@ TEST(E57WriterTest, spatialReference)
         w.prepare(t);
         w.execute(t);
     }
-    std::string wkt = r.getSpatialReference().getWKT();
-    ASSERT_FALSE(wkt.empty());
+    std::string wkt1 = SpatialReference(wkt2).getWKT1();
+    ASSERT_NE(wkt1, wkt2);
 
-    // The WKT is written to the file...
+    // The CRS is written to the file as WKT1...
     {
         e57::ImageFile imf(outfile, "r");
         e57::StringNode node(imf.root().get("coordinateMetadata"));
-        EXPECT_EQ(node.value(), wkt);
+        EXPECT_EQ(node.value(), wkt1);
     }
 
     // ...and read back.
     PointTable t;
     PointViewSet views = writertest_readE57(outfile, t);
     ASSERT_EQ(views.size(), 1u);
-    EXPECT_EQ((*views.begin())->spatialReference().getWKT(), wkt);
+    EXPECT_EQ((*views.begin())->spatialReference().getWKT(), wkt1);
 
     remove(outfile.c_str());
 }
