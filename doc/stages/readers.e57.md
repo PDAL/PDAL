@@ -19,6 +19,12 @@ Point clouds stored in spherical format are not supported.
 ```
 
 ```{note}
+The spatial reference is read from the E57 `coordinateMetadata`
+field. If that field is not a valid spatial reference, such as WKT,
+it is ignored with a warning.
+```
+
+```{note}
 The E57 `cartesianInvalidState` dimension is mapped to the Omit
 PDAL dimension.  An {ref}`filters.expression` filter can be used to filter out the
 invalid points.

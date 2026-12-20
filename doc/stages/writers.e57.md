@@ -16,6 +16,12 @@ Spherical format points are not supported.
 ```
 
 ```{note}
+The spatial reference of the points is written as WKT1 to the E57
+`coordinateMetadata` field. If the points have several spatial
+references, only the first one is written.
+```
+
+```{note}
 The E57 `cartesianInvalidState` dimension is mapped to the Omit
 PDAL dimension.  A range filter can be used to filter out the
 invalid points.
