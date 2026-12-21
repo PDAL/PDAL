@@ -90,16 +90,18 @@ private:
 };
 
 // Helper function to get size of compressed data
-int getNBytes(ContextWrapper& ctx, const unsigned char* compressed, int compSize)
+int getNBytes(ContextWrapper& ctx, const unsigned char* compressed, size_t compSize)
 {
     int nInfo = lepcc_getBlobInfoSize();
+    if (compSize <= (size_t)nInfo)
+        return -1;
 
     lepcc_blobType bt;
     lepcc::uint32 blobSize = 0;
     lepcc::ErrCode errCode = (lepcc::ErrCode)lepcc_getBlobInfo(ctx,
         compressed, nInfo, &bt, &blobSize);
-    return (errCode == lepcc::ErrCode::Ok && nInfo < compSize
-        && (int)blobSize < compSize) ? (int)blobSize : -1;
+    return (errCode == lepcc::ErrCode::Ok && blobSize <= compSize)
+        ? (int)blobSize : -1;
 }
 
 std::vector<lepcc::Point3D> decompressXYZ(std::vector<char>* compData)
@@ -127,6 +129,8 @@ std::vector<lepcc::Point3D> decompressXYZ(std::vector<char>* compData)
         if (stat != (lepcc_status) lepcc::ErrCode::Ok)
             throw EsriError("LEPCC decompression failed");
     }
+    else if (nBytes == -1)
+        throw EsriError("LEPCC data size fetch failed");
     return decVec;
 }
 
@@ -157,6 +161,9 @@ std::vector<lepcc::RGB_t> decompressRGB(std::vector<char>* compData)
         if (stat != (lepcc_status) lepcc::ErrCode::Ok)
             throw EsriError("RGB decompression failed");
     }
+    else if (nBytes == -1)
+        throw EsriError("RGB data size fetch failed");
+
     return rgbVec;
 }
 
@@ -185,6 +192,9 @@ std::vector<uint16_t> decompressIntensity(std::vector<char>* compData)
         if (stat != (lepcc_status) lepcc::ErrCode::Ok)
             throw EsriError("Intensity decompression failed");
     }
+    else if (nBytes == -1)
+        throw EsriError("Intensity data size fetch failed");
+
     return intVec;
 }
 
