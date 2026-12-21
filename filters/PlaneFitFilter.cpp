@@ -45,6 +45,7 @@
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <string>
 #include <thread>
 #include <vector>
@@ -72,8 +73,9 @@ std::string PlaneFitFilter::getName() const
 void PlaneFitFilter::addArgs(ProgramArgs& args)
 {
     args.add("knn", "k-Nearest neighbors", m_knn, 8);
-    args.add("threads", "Number of threads used to run this filter", m_threads,
-             1);
+    args.add("threads",
+        "Number of threads used to run this filter (must be positive)",
+        m_threads, 1);
 }
 
 void PlaneFitFilter::addDimensions(PointLayoutPtr layout)
@@ -81,23 +83,33 @@ void PlaneFitFilter::addDimensions(PointLayoutPtr layout)
     layout->registerDim(Id::PlaneFit);
 }
 
+void PlaneFitFilter::prepared(PointTableRef table)
+{
+    if (m_threads < 1)
+        throwError("The 'threads' option must be positive.");
+}
+
 void PlaneFitFilter::filter(PointView& view)
 {
-    point_count_t npoints = view.size();
-    point_count_t chunk_size = npoints / m_threads;
-    if (npoints % m_threads) chunk_size++;
-    std::vector<std::thread> threadList(m_threads);
+    // Build the shared index before workers access it.
+    const KD3Index& kdi = view.build3dIndex();
+    const point_count_t npoints = view.size();
+    const point_count_t threads = (std::min)(npoints, point_count_t(m_threads));
+    const point_count_t chunkSize = npoints / threads;
+    const point_count_t extra = npoints % threads;
+    std::vector<std::thread> threadList;
+    threadList.reserve(threads);
 
-    for (int t = 0; t < m_threads; t++)
+    PointId start = 0;
+    for (point_count_t t = 0; t < threads; ++t)
     {
-        threadList[t] = std::thread(
-            [&](const PointId start, const PointId end) {
-                for (PointId i = start; i < end; i++)
-                    setPlaneFit(view, i);
-            },
-            t * chunk_size,
-            (t + 1) == m_threads ? npoints : (t + 1) * chunk_size
-        );
+        const PointId end = start + chunkSize + (t < extra);
+        threadList.emplace_back([&, start, end]()
+        {
+            for (PointId i = start; i < end; ++i)
+                setPlaneFit(view, kdi, i);
+        });
+        start = end;
     }
 
     for (auto& t : threadList)
@@ -117,10 +129,10 @@ double PlaneFitFilter::absDistance(PointView& view, const PointId& i,
     return std::fabs(d);
 }
 
-void PlaneFitFilter::setPlaneFit(PointView& view, const PointId& i)
+void PlaneFitFilter::setPlaneFit(PointView& view, const KD3Index& kdi,
+    PointId i)
 {
     // Find k-nearest neighbors of i.
-    const KD3Index& kdi = view.build3dIndex();
     PointIdList ni = kdi.neighbors(i, m_knn + 1);
 
     // Normal based only on neighbors, so exclude first point.

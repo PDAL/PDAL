@@ -57,9 +57,10 @@ private:
 
     virtual void addArgs(ProgramArgs& args);
     virtual void addDimensions(PointLayoutPtr layout);
+    virtual void prepared(PointTableRef table);
     virtual void filter(PointView& view);
 
-    void setMiniball(PointView& view, const PointId& i);
+    void setMiniball(PointView& view, const KD3Index& kdi, PointId i);
 };
 
 } // namespace pdal

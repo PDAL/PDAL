@@ -61,9 +61,10 @@ private:
 
     virtual void addArgs(ProgramArgs& args);
     virtual void addDimensions(PointLayoutPtr layout);
+    virtual void prepared(PointTableRef table);
     virtual void filter(PointView& view);
 
-    void setPlaneFit(PointView& view, const PointId& i);
+    void setPlaneFit(PointView& view, const KD3Index& kdi, PointId i);
     double absDistance(PointView& view, const PointId& i,
                        Vector3d& centroid, Vector3d& normal);
 };
