@@ -114,8 +114,9 @@ mode
 : By default, features are computed using the standard deviation along each
   eigenvector, i.e., using the square root of the computed eigenvalues
   (`mode="SQRT"`). `mode` also accepts "Normalized" which normalizes
-  eigenvalue such that they sum to one, or "Raw" such that the eigenvalues are
-  used directly. \[Default: "SQRT"\]
+  eigenvalues such that they sum to one, or "Raw" such that the eigenvalues are
+  used directly. `EigenValueSum` is always the sum of raw eigenvalues.
+  \[Default: "SQRT"\]
 
 optimized
 
@@ -147,3 +148,9 @@ computed from the covariance matrix of a point's neighbors (as defined by
 
 It introduces four new dimensions that hold each one of these values:
 `Linearity`, `Planarity`, `Scattering` and `Verticality`.
+
+### Features unaffected by `mode`
+
+- EigenValueSum - trace of the covariance matrix.
+- DemantkeVerticality - only depends on the eigenvectors
+

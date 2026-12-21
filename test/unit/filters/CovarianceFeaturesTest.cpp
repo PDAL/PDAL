@@ -32,6 +32,11 @@
 * OF SUCH DAMAGE.
 ****************************************************************************/
 
+#include <memory>
+#include <string>
+#include <vector>
+#include <unordered_map>
+
 #include <pdal/pdal_test_main.hpp>
 
 #include <pdal/PointView.hpp>
@@ -140,6 +145,7 @@ TEST(DimensionalityTest, Planarity)
     }
 }
 
+
 TEST(DimensionalityTest, Scattering)
 {
     using namespace Dimension;
@@ -185,8 +191,84 @@ TEST(DimensionalityTest, Scattering)
         ASSERT_NEAR(outView->getFieldAs<float>(Id::Anisotropy, i), 0.864, 0.001);
         ASSERT_NEAR(outView->getFieldAs<float>(Id::Eigenentropy, i), 0.488, 0.001);
         ASSERT_NEAR(outView->getFieldAs<float>(Id::EigenvalueSum, i), 1.583, 0.001);
-        ASSERT_NEAR(outView->getFieldAs<float>(Id::SurfaceVariation, i), 0.095, 0.001);
+        ASSERT_NEAR(outView->getFieldAs<float>(Id::SurfaceVariation, i), 0.082, 0.001);
         ASSERT_NEAR(outView->getFieldAs<float>(Id::DemantkeVerticality, i), 0.492, 0.001);
+    }
+}
+
+
+TEST(DimensionalityTest, SurfaceVariation)
+{
+    using namespace Dimension;
+
+    std::vector<std::unique_ptr<PointTable>> tables;
+    std::vector<std::string> modes = {"SQRT", "Normalized", "Raw"};
+    std::vector<double> scales = {5.0, 1.0};
+    
+    std::unordered_map<std::string, PointViewPtr> views;
+
+    for (std::string mode: modes)
+    {
+        for (double scale: scales)
+        {
+            auto table = std::make_unique<PointTable>();;
+            table->layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+            BufferReader bufferReader;
+            CovarianceFeaturesFilter filter;
+            Options ops;
+            ops.add("feature_set", "SurfaceVariation");
+            ops.add("mode", mode);
+            filter.setInput(bufferReader);
+            filter.setOptions(ops);
+            filter.prepare(*table);
+
+            PointViewPtr view(new PointView(*table));
+            view->setField(Id::X, 0, scale * 0.0);
+            view->setField(Id::X, 1, scale * 1.0);
+            view->setField(Id::X, 2, scale * 1.0);
+            view->setField(Id::X, 3, scale * 0.0);
+            view->setField(Id::Y, 0, scale * 0.0);
+            view->setField(Id::Y, 1, scale * 0.0);
+            view->setField(Id::Y, 2, scale * 1.0);
+            view->setField(Id::Y, 3, scale * 1.0);
+            view->setField(Id::Z, 0, scale * 0.0);
+            view->setField(Id::Z, 1, scale * 0.0);
+            view->setField(Id::Z, 2, scale * 1.0);
+            view->setField(Id::Z, 3, scale * 2.0);
+
+            bufferReader.addView(view);
+
+            PointViewSet viewSet = filter.execute(*table);
+            PointViewPtr outView = *viewSet.begin();
+
+            PointViewPtr prevView;
+            auto it = views.find(mode);
+            bool compareScales = it != views.end();
+            if (compareScales) { prevView = it->second; }
+            views[mode] = outView;
+            tables.push_back(std::move(table));
+
+            if (compareScales)
+            {
+                for (point_count_t i = 0; i < outView->size(); i++)
+                {
+                    float sv = outView->getFieldAs<float>(Id::SurfaceVariation, i);
+                    ASSERT_LE(sv, 1.0f / 3.0f);
+                    ASSERT_FLOAT_EQ(
+                        sv, prevView->getFieldAs<float>(Id::SurfaceVariation, i));
+                }
+            }
+        }
+    }
+
+    PointViewPtr rawView = views["Raw"];
+    PointViewPtr normView = views["Normalized"];
+    for (point_count_t i = 0; i < rawView->size(); i++)
+    {
+        ASSERT_FLOAT_EQ(
+            rawView->getFieldAs<float>(Id::SurfaceVariation, i),
+            normView->getFieldAs<float>(Id::SurfaceVariation, i));
     }
 }
 
