@@ -57,7 +57,7 @@ using namespace Dimension;
 static StaticPluginInfo const s_info
 {
     "filters.miniball",
-    "Miniball (Kutz et al., 2003)",
+    "Miniball (Weyrich et al., 2004)",
     "https://pdal.org/stages/filters.miniball.html"
 };
 
@@ -73,6 +73,12 @@ void MiniballFilter::addArgs(ProgramArgs& args)
     args.add("knn", "k-Nearest neighbors", m_knn, 8);
     args.add("threads", "Number of threads used to run this filter", m_threads,
              1);
+}
+
+void MiniballFilter::initialize()
+{
+    if (m_knn < 1)
+        throwError("Option 'knn' must be at least 1.");
 }
 
 void MiniballFilter::addDimensions(PointLayoutPtr layout)
@@ -116,7 +122,8 @@ void MiniballFilter::setMiniball(PointView& view, const PointId& i)
 
     // Find k-nearest neighbors of i.
     const KD3Index& kdi = view.build3dIndex();
-    PointIdList ni = kdi.neighbors(i, m_knn + 1);
+    PointIdList ni =
+        kdi.neighbors(i, static_cast<point_count_t>(m_knn) + 1);
 
     PointVector S;
     std::vector<double> coords(3);
@@ -124,10 +131,19 @@ void MiniballFilter::setMiniball(PointView& view, const PointId& i)
     {
         if (j == i)
             continue;
+        if (S.size() == static_cast<size_t>(m_knn))
+            break;
         coords[0] = view.getFieldAs<double>(Dimension::Id::X, j);
         coords[1] = view.getFieldAs<double>(Dimension::Id::Y, j);
         coords[2] = view.getFieldAs<double>(Dimension::Id::Z, j);
         S.push_back(Point(3, coords.begin()));
+    }
+
+    // A single-point view has no neighbors.
+    if (S.empty())
+    {
+        view.setField(Id::Miniball, i, 0.0);
+        return;
     }
 
     // add neighbors to Miniball mb(3, S)
@@ -146,7 +162,10 @@ void MiniballFilter::setMiniball(PointView& view, const PointId& i)
     double d =
         std::sqrt((X - x) * (X - x) + (Y - y) * (Y - y) + (Z - z) * (Z - z));
 
-    double miniball = d / (d + 2 * radius / (std::sqrt(3)));
+    // Weyrich et al. (2004), eq. 4. The denominator is zero only when the
+    // query point and all of its neighbors coincide.
+    double denom = d + 2 * radius / std::sqrt(static_cast<double>(S.size()));
+    double miniball = denom > 0 ? d / denom : 0.0;
     view.setField(Id::Miniball, i, miniball);
 }
 

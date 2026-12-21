@@ -134,5 +134,81 @@ TEST(MiniballFilterTest, NonZeroTest)
 
     Id miniball = table.layout()->findDim("Miniball");
 
-    ASSERT_FLOAT_EQ(0.46410162f, outView->getFieldAs<float>(miniball, 0));
+    // d = r = 1, k = 6: 1 / (1 + 2 / sqrt(6))
+    ASSERT_FLOAT_EQ(0.55051026f, outView->getFieldAs<float>(miniball, 0));
+}
+
+TEST(MiniballFilterTest, InvalidKnn)
+{
+    PointTable table;
+
+    BufferReader br;
+    MiniballFilter filter;
+    Options opts;
+    opts.add("knn", 0);
+    filter.setInput(br);
+    filter.setOptions(opts);
+
+    EXPECT_THROW(filter.prepare(table), pdal_error);
+}
+
+TEST(MiniballFilterTest, CoincidentPoints)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    BufferReader br;
+    MiniballFilter filter;
+    Options opts;
+    opts.add("knn", 2);
+    filter.setInput(br);
+    filter.setOptions(opts);
+    filter.prepare(table);
+
+    PointViewPtr src(new PointView(table));
+    for (PointId i = 0; i < 3; ++i)
+    {
+        src->setField(Id::X, i, 1.0);
+        src->setField(Id::Y, i, 1.0);
+        src->setField(Id::Z, i, 1.0);
+    }
+
+    br.addView(src);
+
+    PointViewSet viewSet = filter.execute(table);
+    PointViewPtr outView = *viewSet.begin();
+
+    Id miniball = table.layout()->findDim("Miniball");
+
+    for (PointId i = 0; i < 3; ++i)
+        EXPECT_DOUBLE_EQ(0.0, outView->getFieldAs<double>(miniball, i));
+}
+
+TEST(MiniballFilterTest, SingletonView)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    BufferReader br;
+    MiniballFilter filter;
+    filter.setInput(br);
+    filter.prepare(table);
+
+    // A stale value from an earlier stage must be overwritten.
+    PointViewPtr src(new PointView(table));
+    src->setField(Id::X, 0, 1.0);
+    src->setField(Id::Y, 0, 1.0);
+    src->setField(Id::Z, 0, 1.0);
+    src->setField(Id::Miniball, 0, 0.5);
+
+    br.addView(src);
+
+    PointViewSet viewSet = filter.execute(table);
+    PointViewPtr outView = *viewSet.begin();
+
+    EXPECT_DOUBLE_EQ(0.0, outView->getFieldAs<double>(Id::Miniball, 0));
 }
