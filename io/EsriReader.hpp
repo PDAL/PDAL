@@ -81,6 +81,7 @@ private:
     std::vector<DimData> m_esriDims;
     size_t m_extraDimCount;
     std::vector<int> m_nodes;
+    std::set<int> m_visitedNodes;
     size_t m_curNodeIdx;
     size_t m_tilesToProcess;
     PointId m_pointId;

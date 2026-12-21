@@ -200,6 +200,10 @@ void EsriReader::initialize(PointTableRef table)
         m_nodeCap = 64;
     }
 
+    if (m_nodeCap <= 0)
+        throwError("Number of nodes per page must be greater than zero; "
+            "specified as " + std::to_string(m_nodeCap) + ".");
+
     //find the type of encoding
     if (jsonBody["store"]["defaultGeometrySchema"].contains("encoding"))
     {
@@ -353,6 +357,8 @@ void EsriReader::ready(PointTableRef table)
     m_pageManager.reset(new PageManager(100, 4, indexFactor,
         [this](std::string src) { return m_interface->fetchJson(src); }));
     PagePtr p = m_pageManager->getPage(0);
+    // empty the set of visited nodes before we run traverseTree
+    m_visitedNodes.clear();
     traverseTree(p, 0);
     m_pool->await();
 
@@ -545,6 +551,18 @@ bool EsriReader::processPoint(PointRef& dst, const TileContents& tile)
 // it to the list of nodes to be pulled later.
 void EsriReader::traverseTree(PagePtr page, int node)
 {
+    if (node < 0)
+        throwError("Invalid node index " + std::to_string(node) + " found.");
+
+    bool notVisited;
+    {
+        std::unique_lock<std::mutex> l(m_mutex);
+        // Checking that this node hasn't been visited already
+        notVisited = m_visitedNodes.insert(node).second;
+    }
+    if (!notVisited)
+        throwError("Duplicate node index found!");
+
     int index = node % m_nodeCap;
 
     // find node information
