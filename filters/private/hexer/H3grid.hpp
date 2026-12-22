@@ -18,12 +18,10 @@ class PDAL_EXPORT H3Grid : public BaseGrid
 {
 public:
     H3Grid(int dense_limit)
-        : BaseGrid{dense_limit}, m_res{-1},
-            m_minI{std::numeric_limits<int>::max()}, m_origin{0}
+        : BaseGrid{dense_limit}, m_res{-1}, m_origin{0}
     {}
     H3Grid(int res, int dense_limit)
-        : BaseGrid{dense_limit}, m_res{res},
-            m_minI{std::numeric_limits<int>::max()}, m_origin{0}
+        : BaseGrid{dense_limit}, m_res{res}, m_origin{0}
     {}
     ~H3Grid();
 
@@ -91,19 +89,11 @@ private:
     Segment nextSegment(const Segment& s) const;
     HexId edgeHex(HexId hex, int edge) const;
 
-    bool inGrid(HexId& h)
-        { return h.i >= m_minI; }
-    HexId moveCoord(HexId& h)
-        { return HexId{h.i - 1, h.j}; }
-
-    // minimum i value, used in inGrid() for finding root/child paths in parentOrChild()
-    void setMinCoord(HexId& h)
-        { m_minI = std::min(m_minI, h.i); }
+    ScanKey scanKey(HexId hex) const override
+        { return {hex.j, hex.i}; }
 
     /// H3 resolution of the grid (0-15)
     int m_res;
-    /// minimum I value for iterating through parent paths
-    int m_minI;
     /// origin index for converting between H3Index and CoordIJ
     H3Index m_origin;
 

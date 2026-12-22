@@ -149,6 +149,18 @@ TEST(HexbinFilterTest, HexbinFilterTest_test_2)
     EXPECT_FLOAT_EQ(m2.findChild("estimated_edge").value<float>(), 1e-05);
 }
 
+TEST(HexbinFilterTest, separatedIslands)
+{
+    hexer::HexGrid grid(1, 1);
+    grid.setHexes({{0, -100000}, {0, 100000}, {3, -100000}, {3, 100000}});
+    grid.findShapes();
+    grid.findParentPaths();
+
+    ASSERT_EQ(grid.rootPaths().size(), 4u);
+    for (const auto *path : grid.rootPaths())
+        EXPECT_TRUE(path->subPaths().empty());
+}
+
 // Test that we create proper WKT for geometry with islands.
 TEST(HexbinFilterTest, HexGrid_issue_2507)
 {

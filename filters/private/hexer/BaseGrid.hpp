@@ -2,6 +2,8 @@
 
 #include <vector>
 #include <list>
+#include <map>
+#include <utility>
 #include <unordered_map>
 #include <set>
 
@@ -75,8 +77,9 @@ protected:
 
     /// maximum sample size for auto hex size calculation
     int m_maxSample;
-    /// map of cells bordering paths at side 0 or 3
-    std::unordered_map<HexId, Path *> m_hexPaths;
+    using ScanKey = std::pair<int, int>;
+    /// Boundary crossings ordered by scan line, then position on that line.
+    std::map<ScanKey, Path *> m_hexPaths;
     /// map of all hexagons containing points, and the number of points within.
     std::unordered_map<HexId, int> m_counts;
 
@@ -84,9 +87,7 @@ private:
     virtual HexId findHexagon(Point p) = 0;
     virtual HexId edgeHex(HexId hex, int edge) const = 0;
     virtual void processHeight(double height) = 0;
-    virtual bool inGrid(HexId& h) = 0;
-    virtual HexId moveCoord(HexId& h) = 0;
-    virtual void setMinCoord(HexId& h) = 0;
+    virtual ScanKey scanKey(HexId hex) const = 0;
 
     void handleSamplePoint(Point& p);
     void addRoot(HexId hex);

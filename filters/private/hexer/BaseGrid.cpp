@@ -129,11 +129,7 @@ void BaseGrid::findShape(HexId root)
             // if path is at edge 3, normalize to edge 0 of hex across edge 3
             // so hexagons can be processed separately in parentOrChild()
             HexId pathHex = (cur.edge == 0 ? cur.hex : edgeHex(cur.hex, 3));
-            m_hexPaths.insert({pathHex, &path});
-
-            // here we set the minimum I or J coordinate, to be used for finding
-            // parents and children from m_hexPaths
-            setMinCoord(pathHex);
+            m_hexPaths.emplace(scanKey(pathHex), &path);
         }
         // adds the first point of the segment to the path
         path.addPoint(findPoint(cur));
@@ -165,30 +161,20 @@ void BaseGrid::findParentPaths()
 // Finds whether a path should be a root path or child path
 void BaseGrid::parentOrChild(Path& p)
 {
-    // get the possible root hexagon that was used to initialize the path
-    HexId hex = p.rootHex();
-    // get the i or j component of the hexagon, depending on which indexing
-    // system is being moved through (-I for H3Grid, -J for HexGrid)
-    while (inGrid(hex))
+    const ScanKey root = scanKey(p.rootHex());
+    auto it = m_hexPaths.upper_bound(root);
+    // Walk boundary crossings on this scan line in decreasing coordinate order.
+    while (it != m_hexPaths.begin())
     {
-        // see if the current hexagon has a path at edge 0 or 3.
-        auto it = m_hexPaths.find(hex);
-        if (it != m_hexPaths.end())
-        {
-            // get the path associated with the current hexagon
-            Path *parentPath = it->second;
-            // if we pass through another path an even number of times,
-            // it can't be our path's parent.
-            // a path's parent is always null to start
-            if (parentPath == p.parent())
-                p.setParent(NULL);
-            // if a unique path is passed through an odd # of times, it's
-            // set as our path's parent if our doesn't have one already.
-            else if (!p.parent() && parentPath != &p)
-                p.setParent(parentPath);
-        }
-        // move to the next hexagon
-        hex = moveCoord(hex);
+        --it;
+        if (it->first.first != root.first)
+            break;
+
+        Path *parentPath = it->second;
+        if (parentPath == p.parent())
+            p.setParent(nullptr);
+        else if (!p.parent() && parentPath != &p)
+            p.setParent(parentPath);
     }
 }
 
