@@ -469,8 +469,9 @@ void GDALGrid::update(size_t i, size_t j, double val, double dist)
             }
             else
             {
-                idw += val / std::pow(dist, m_power);
-                idwDist += 1 / std::pow(dist, m_power);
+                const double distPower = std::pow(dist, m_power);
+                idw += val / distPower;
+                idwDist += 1 / distPower;
             }
         }
     }
