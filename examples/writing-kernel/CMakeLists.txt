@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.13)
+cmake_minimum_required(VERSION 3.22.1)
 project(KernelTutorial)
 
 find_package(PDAL 2.5 REQUIRED CONFIG)
