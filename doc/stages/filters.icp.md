@@ -50,7 +50,15 @@ from the pipeline command:
 $ pdal pipeline icp-pipeline.json --metadata icp-metadata.json
 ```
 
-The metadata output might start something like:
+At the final pose, `fitness` is the mean Euclidean distance in coordinate
+units from accepted moving points to their nearest fixed points.
+`match_count` is the number of moving points contributing to this mean.
+`match_fraction` is that count divided by the total number of moving points.
+When `max_dist` is set, only distances strictly below that cutoff contribute.
+A small `fitness` can therefore describe a small subset of the moving cloud.
+
+In this metadata excerpt, all 1,000 points in the moving cloud contributed
+to the final `fitness`.
 
 ```json
 {
@@ -62,6 +70,8 @@ The metadata output might start something like:
             "composed": "           1  2.60209e-18 -1.97906e-09       -0.374999  8.9407e-08            1  5.58794e-09      -0.614662 6.98492e-10 -5.58794e-09            1   0.033234           0            0            0            1",
             "converged": true,
             "fitness": 0.01953125097,
+            "match_count": 1000,
+            "match_fraction": 1,
             "transform": "           1  2.60209e-18 -1.97906e-09       -0.375  8.9407e-08            1  5.58794e-09      -0.5625 6.98492e-10 -5.58794e-09            1   0.00411987           0            0            0            1"
         }
 ```
@@ -118,7 +128,7 @@ max_similar
 
 mse_abs
 
-: Absolute threshold for MSE. \[Default: **1e-12**\]
+: Absolute threshold for the change in mean distance between iterations. \[Default: **1e-12**\]
 
 rt
 

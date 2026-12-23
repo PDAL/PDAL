@@ -109,6 +109,53 @@ TEST(IcpFilterTest, DefaultIdentity)
     EXPECT_TRUE(transformMatrix.isApprox(Eigen::MatrixXd::Identity(4, 4), 1.0));
 }
 
+TEST(IcpFilterTest, FinalMatchCoverage)
+{
+    using namespace Dimension;
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    auto add = [](PointViewPtr view, double x, double y)
+    {
+        PointId i = view->size();
+        view->setField(Id::X, i, x);
+        view->setField(Id::Y, i, y);
+        view->setField(Id::Z, i, 0.0);
+    };
+    PointViewPtr fixed(new PointView(table));
+    add(fixed, 0, 0);
+    add(fixed, 10, 0);
+    add(fixed, 0, 10);
+    add(fixed, 10, 10);
+
+    // Only the first three points match before the single update.
+    // Translating by -1 in X brings the fourth within the cutoff.
+    PointViewPtr moving(new PointView(table));
+    add(moving, 1, 0);
+    add(moving, 11, 0);
+    add(moving, 1, 10);
+    add(moving, 12, 10);
+    add(moving, 100, 0);
+
+    BufferReader reader1, reader2;
+    reader1.addView(fixed);
+    reader2.addView(moving);
+    Options options;
+    options.add("max_dist", 1.5);
+    options.add("max_iter", 1);
+    auto filter = newFilter();
+    filter->setInput(reader1);
+    filter->setInput(reader2);
+    filter->setOptions(options);
+    filter->prepare(table);
+    filter->execute(table);
+
+    MetadataNode root = filter->getMetadata();
+    EXPECT_EQ(4u, root.findChild("match_count").value<point_count_t>());
+    EXPECT_DOUBLE_EQ(0.8, root.findChild("match_fraction").value<double>());
+    EXPECT_NEAR(0.25, root.findChild("fitness").value<double>(), 1e-10);
+}
+
 TEST(IcpFilterTest, RecoverTranslation)
 {
     auto reader1 = newReader();

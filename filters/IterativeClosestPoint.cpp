@@ -69,7 +69,8 @@ void IterativeClosestPoint::addArgs(ProgramArgs& args)
              0.99999); // 0.256 degrees
     args.add("tt", "Translation threshold", m_translation_threshold,
              3e-4 * 3e-4); // 0.0003 meters
-    args.add("mse_abs", "Absolute threshold for MSE", m_mse_abs, 1e-12);
+    args.add("mse_abs", "Absolute threshold for change in mean distance",
+             m_mse_abs, 1e-12);
     args.add("max_similar",
              "Max number of similar transforms to consider converged",
              m_max_similar, 0);
@@ -161,8 +162,7 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
         PointViewPtr tempMovingTransformed =
             math::transform(*tempMoving, final_transformation.data());
 
-        // Create empty lists to hold point correspondences, and initialize MSE
-        // to zero.
+        // Collect point correspondences and their distances.
         PointIdList fixed_idx, moving_idx;
         fixed_idx.reserve(tempMovingTransformed->size());
         moving_idx.reserve(tempMovingTransformed->size());
@@ -175,7 +175,7 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
 
         // For every point in the centered, moving PointView, find the nearest
         // neighbor in the centered fixed PointView. Record the indices of each
-        // and update the MSE.
+        // and accumulate the distance.
         for (PointRef p : *tempMovingTransformed)
         {
             // Find the index of the nearest neighbor, and the square distance
@@ -187,16 +187,16 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
             // Check that the square distance does not exceed threshold value.
             if (sqr_dists[0] < sqr_maxdist)
             {
-                // Store the indices of the correspondence and update the MSE.
+                // Store the indices of the correspondence and accumulate the distance.
                 moving_idx.push_back(p.pointId());
                 fixed_idx.push_back(indices[0]);
                 mse += std::sqrt(sqr_dists[0]);
             }
         }
 
-        // Finalize and log the MSE.
+        // Log the mean distance.
         mse /= moving_idx.size();
-        log()->get(LogLevel::Debug2) << "MSE: " << mse << std::endl;
+        log()->get(LogLevel::Debug2) << "Mean distance: " << mse << std::endl;
 
         // Estimate rigid transformation using Umeyama method, logging the
         // current translation in X and Y.
@@ -225,13 +225,14 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
         log()->get(LogLevel::Debug2)
             << "Translation: " << translation_sqr << std::endl;
 
-        // Check for change in MSE.
+        // Check for a change in mean distance.
         if (std::fabs(mse - prev_mse) < m_mse_abs)
         {
             if (num_similar >= m_max_similar)
             {
                 converged = true;
-                log()->get(LogLevel::Debug2) << "converged via absolute MSE\n";
+                log()->get(LogLevel::Debug2)
+                    << "converged via change in mean distance\n";
                 break;
             }
             is_similar = true;
@@ -280,7 +281,7 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
                               final_transformation.coeff(2, 3) + centroid.z());
     }
 
-    // Compute the MSE one last time, using the unaltered, fixed PointView and
+    // Compute final distances using the unaltered, fixed PointView and
     // the transformed, moving PointView.
     double mse(0.0);
     size_t mse_n(0);
@@ -304,7 +305,7 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
         }
     }
     mse /= mse_n;
-    log()->get(LogLevel::Debug2) << "MSE: " << mse << std::endl;
+    log()->get(LogLevel::Debug2) << "Mean distance: " << mse << std::endl;
 
     // Transformation to demean coords
     Matrix4d pretrans = Matrix4d::Identity();
@@ -320,7 +321,7 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
         posttrans * final_transformation * pretrans;
 
     // Populate metadata nodes to capture the final transformation, convergence
-    // status, and MSE.
+    // status, fitness and match coverage.
     Eigen::IOFormat MetadataFmt(Eigen::FullPrecision, Eigen::DontAlignCols, " ",
                                 "\n", "", "", "", "");
     MetadataNode root = getMetadata();
@@ -335,6 +336,9 @@ PointViewPtr IterativeClosestPoint::icp(PointViewPtr fixed,
     root.add("centroid", ss.str());
     root.add("converged", converged);
     root.add("fitness", mse);
+    root.add("match_count", mse_n);
+    root.add("match_fraction", moving->size() ?
+        static_cast<double>(mse_n) / moving->size() : 0.0);
     root.add("iterations", iterations);
 
     return moving;
