@@ -39,7 +39,6 @@
 
 #include <pdal/util/Algorithm.hpp>
 #include <pdal/util/ThreadPool.hpp>
-#include <pdal/private/MathUtils.hpp>
 #include <pdal/private/SrsTransform.hpp>
 
 #include "private/esri/Obb.hpp"
@@ -490,22 +489,11 @@ bool EsriReader::processPoint(PointRef& dst, const TileContents& tile)
 {
     using namespace Dimension;
 
-    auto pointInObb = [this](Eigen::Vector3d coord)
-    {
-        if (m_args->obb.valid())
-        {
-            coord -= m_args->obb.center();
-            coord = math::rotate(coord, m_args->obb.quat().inverse());
-            if (!m_args->obb.bounds().contains(coord.x(), coord.y(), coord.z()))
-                return false;
-        }
-        return true;
-    };
-
     Eigen::Vector3d coord { tile.m_xyz[m_pointId].x, tile.m_xyz[m_pointId].y,
         tile.m_xyz[m_pointId].z };
 
-    if (pointInObb(coord))
+    if (!m_args->obb.valid() ||
+        m_args->obb.contains(coord.x(), coord.y(), coord.z()))
     {
         dst.setField(Id::X, coord.x());
         dst.setField(Id::Y, coord.y());

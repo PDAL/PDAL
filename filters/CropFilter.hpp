@@ -51,6 +51,10 @@ namespace filter
 {
     class Point;
 }
+namespace i3s
+{
+    class Obb;
+}
 
 // removes any points outside of the given range
 // updates the header accordingly
@@ -95,6 +99,8 @@ private:
     bool crop(const PointRef& point, const filter::Point& center);
     void crop(const filter::Point& center, PointView& input,
         PointView& output);
+    bool crop(const PointRef& point, const i3s::Obb& obb);
+    void crop(const i3s::Obb& obb, PointView& input, PointView& output);
     void transform(const SpatialReference& srs);
 
     CropFilter& operator=(const CropFilter&); // not implemented

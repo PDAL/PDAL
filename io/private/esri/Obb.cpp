@@ -176,6 +176,14 @@ bool Obb::intersect(Obb c)
     return halfIntersect(*this, c) || halfIntersect(c, *this);
 }
 
+// The point must be in the same cartesian system as the box.
+bool Obb::contains(double x, double y, double z) const
+{
+    Eigen::Vector3d v = Eigen::Vector3d(x, y, z) - m_p;
+    v = math::rotate(v, m_quat.inverse());
+    return bounds().contains(v.x(), v.y(), v.z());
+}
+
 // This is really only a half intersection test.
 bool Obb::halfIntersect(const Obb& a, Obb b)
 {

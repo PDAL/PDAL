@@ -59,6 +59,7 @@ public:
     Obb(const NL::json& spec);
     void parse(NL::json spec);
     bool intersect(Obb clip);
+    bool contains(double x, double y, double z) const;
     void transform(const SrsTransform& xform);
     bool valid() const;
     Eigen::Vector3d center() const;
