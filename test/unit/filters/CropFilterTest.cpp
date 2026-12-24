@@ -38,6 +38,7 @@
 #include <pdal/PointView.hpp>
 #include <pdal/StageFactory.hpp>
 #include <pdal/private/OGRSpec.hpp>
+#include <pdal/private/SrsTransform.hpp>
 #include <io/BufferReader.hpp>
 #include <io/FauxReader.hpp>
 #include <io/LasReader.hpp>
@@ -712,6 +713,171 @@ TEST(CropFilterTest, issue_3114)
 
     tst("([-122.530, -122.347], [37.695, 37.816])", 2);
     tst("([-122.530, -122.347], [37.695, 37.816], [0,500])", 1);
+}
+
+
+namespace
+{
+
+using Points = std::vector<std::array<double, 3>>;
+
+// Returns the points of each output view.
+std::vector<Points> cropObb(const Points& points, const Options& opts,
+    const std::string& srs = "")
+{
+    using namespace Dimension;
+
+    Options ropts;
+    if (srs.size())
+        ropts.add("override_srs", srs);
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+    PointViewPtr view(new PointView(table));
+    BufferReader r;
+    r.addView(view);
+    r.setOptions(ropts);
+
+    CropFilter f;
+    f.setOptions(opts);
+    f.setInput(r);
+    f.prepare(table);
+    for (PointId i = 0; i < points.size(); ++i)
+    {
+        view->setField(Id::X, i, points[i][0]);
+        view->setField(Id::Y, i, points[i][1]);
+        view->setField(Id::Z, i, points[i][2]);
+    }
+
+    std::vector<Points> out;
+    for (const PointViewPtr& v : f.execute(table))
+    {
+        out.emplace_back();
+        for (PointId i = 0; i < v->size(); ++i)
+            out.back().push_back({v->getFieldAs<double>(Id::X, i),
+                v->getFieldAs<double>(Id::Y, i),
+                v->getFieldAs<double>(Id::Z, i)});
+    }
+    return out;
+}
+
+const std::string rotatedObb = R"({
+    "center": [10, 20, 5],
+    "halfSize": [4, 1, 2.2],
+    "quaternion": [0, 0, 0.3826834324, 0.9238795325]
+})";
+
+} // unnamed namespace
+
+// Box with its long side along the line y = x + 10.
+TEST(CropFilterTest, obb)
+{
+    const Points inside { {10, 20, 5}, {12, 22, 5}, {8, 18, 6.9} };
+    // Within the axis-aligned bounds of the box, but not in the box itself.
+    const Points outside { {12, 18, 5}, {8, 22, 5}, {13, 23, 5}, {10, 20, 7.3} };
+
+    Points all(inside);
+    all.insert(all.end(), outside.begin(), outside.end());
+
+    Options opts;
+    opts.add("obb", rotatedObb);
+    EXPECT_EQ(cropObb(all, opts), std::vector<Points>{inside});
+
+    opts.add("outside", true);
+    EXPECT_EQ(cropObb(all, opts), std::vector<Points>{outside});
+}
+
+TEST(CropFilterTest, obb_multiple)
+{
+    const Points points { {12, 22, 5}, {0.5, 0, 0}, {50, 50, 50} };
+
+    Options opts;
+    opts.add("obb", rotatedObb);
+    opts.add("obb", R"({"center": [0, 0, 0], "halfSize": [1, 1, 1],
+        "quaternion": [0, 0, 0, 1]})");
+    opts.add("bounds", "([49, 51], [49, 51])");
+
+    const std::vector<Points> expected
+        { {{50, 50, 50}}, {{12, 22, 5}}, {{0.5, 0, 0}} };
+    EXPECT_EQ(cropObb(points, opts), expected);
+}
+
+// Boxes are applied in 'a_srs', where their sides have the given length.
+TEST(CropFilterTest, obb_reprojection)
+{
+    // 200 x 20 m, rotated 45 degrees around (555000, 4180000) in UTM 10N.
+    Options opts;
+    opts.add("obb", R"({"center": [555000, 4180000, 100],
+        "halfSize": [100, 10, 10],
+        "quaternion": [0, 0, 0.3826834324, 0.9238795325]})");
+    opts.add("a_srs", "EPSG:26910");
+
+    Points points { {555000, 4180000, 100}, {555060, 4180060, 100},
+        {555060, 4179940, 100}, {555000, 4180000, 120} };
+    SrsTransform xform(SpatialReference("EPSG:26910"),
+        SpatialReference("EPSG:4326"));
+    for (auto& p : points)
+        EXPECT_TRUE(xform.transform(p[0], p[1], p[2]));
+
+    EXPECT_EQ(cropObb(points, opts, "EPSG:4326"),
+        (std::vector<Points>{{points[0], points[1]}}));
+}
+
+TEST(CropFilterTest, obb_stream)
+{
+    auto count = [](const std::string& srs, bool outside)
+    {
+        Options ropts;
+        ropts.add("bounds", "([0, 20], [0, 40], [0, 10])");
+        ropts.add("mode", "grid");
+        if (srs.size())
+            ropts.add("override_srs", srs);
+        FauxReader r;
+        r.setOptions(ropts);
+
+        Options opts;
+        opts.add("obb", rotatedObb);
+        opts.add("outside", outside);
+        CropFilter f;
+        f.setOptions(opts);
+        f.setInput(r);
+
+        point_count_t cnt = 0;
+        StreamCallbackFilter cb;
+        cb.setCallback([&cnt](PointRef&){ cnt++; return true; });
+        cb.setInput(f);
+
+        FixedPointTable table(7);
+        cb.prepare(table);
+        cb.execute(table);
+        return cnt;
+    };
+
+    // 8000 points in total.
+    EXPECT_EQ(count("", false), 85u);
+    EXPECT_EQ(count("", true), 7915u);
+    EXPECT_EQ(count("EPSG:26910", false), 85u);
+    EXPECT_EQ(count("EPSG:26910", true), 7915u);
+}
+
+TEST(CropFilterTest, obb_invalid)
+{
+    auto prepare = [](const std::string& obb)
+    {
+        Options opts;
+        opts.add("obb", obb);
+        CropFilter f;
+        f.setOptions(opts);
+        PointTable table;
+        f.prepare(table);
+    };
+
+    EXPECT_NO_THROW(prepare(rotatedObb));
+    EXPECT_THROW(prepare("not json"), pdal_error);
+    EXPECT_THROW(prepare(R"({"center": [0, 0, 0], "halfSize": [1, 1, 1]})"),
+        pdal_error);
+    EXPECT_THROW(prepare(R"({"center": [0, 0, 0], "halfSize": [1, 1, 1],
+        "quaternion": [0, 0, 0, 0]})"), pdal_error);
 }
 
 

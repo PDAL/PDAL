@@ -38,9 +38,12 @@
 #include <pdal/StageFactory.hpp>
 #include <pdal/Polygon.hpp>
 #include <pdal/private/OGRSpec.hpp>
+#include <pdal/private/SrsTransform.hpp>
 #include <pdal/util/Bounds.hpp>
 #include <pdal/util/ProgramArgs.hpp>
 #include <pdal/private/gdal/GDALUtils.hpp>
+
+#include <io/private/esri/Obb.hpp>
 
 #include "private/Point.hpp"
 #include "private/pnp/GridPnp.hpp"
@@ -69,6 +72,11 @@ struct CropArgs
     double m_distance;
     std::vector<Polygon> m_polys;
     OGRSpec m_ogr;
+    std::vector<i3s::Obb> m_obbs;
+    // Oriented boxes stay in their own SRS. Points are transformed to it when
+    // it differs from the SRS of the points.
+    SpatialReference m_obbSrs;
+    SrsTransform m_obbTransform;
 };
 
 CropFilter::ViewGeom::ViewGeom(const Polygon& poly) : m_poly(poly)
@@ -105,6 +113,7 @@ void CropFilter::addArgs(ProgramArgs& args)
         setErrorText("Invalid polygon specification.  "
             "Must be valid GeoJSON/WKT");
     args.add("ogr", "OGR filter geometries", m_args->m_ogr);
+    args.add("obb", "Oriented bounding box for cropped points", m_args->m_obbs);
 }
 
 
@@ -132,6 +141,12 @@ void CropFilter::initialize()
     for (auto& bound : m_args->m_bounds)
         m_boxes.push_back(bound);
 
+    for (const i3s::Obb& obb : m_args->m_obbs)
+        if (obb.quat().norm() == 0)
+            throwError("Invalid OBB - 'quaternion' must not be zero.");
+    m_args->m_obbSrs = m_args->m_assignedSrs;
+    m_args->m_obbTransform = SrsTransform();
+
     m_distance2 = m_args->m_distance * m_args->m_distance;
 }
 
@@ -149,6 +164,8 @@ void CropFilter::ready(PointTableRef table)
     }
     for (auto& geom : m_geoms)
         geom.m_poly.setSpatialReference(m_args->m_assignedSrs);
+    if (m_args->m_obbSrs.empty())
+        m_args->m_obbSrs = m_args->m_assignedSrs;
 }
 
 
@@ -174,6 +191,10 @@ bool CropFilter::processOne(PointRef& point)
 
     for (auto& center: m_args->m_centers)
         if (crop(point, center))
+            return true;
+
+    for (auto& obb : m_args->m_obbs)
+        if (crop(point, obb))
             return true;
 
     return false;
@@ -226,6 +247,17 @@ void CropFilter::transform(const SpatialReference& srs)
         if (!ok)
             throwError(ok.what());
     }
+    if (m_args->m_obbs.size())
+    {
+        m_args->m_obbTransform = SrsTransform();
+        if (srs != m_args->m_obbSrs)
+        {
+            m_args->m_obbTransform.set(srs, m_args->m_obbSrs);
+            if (!m_args->m_obbTransform.valid())
+                throwError("Unable to transform points to the coordinate "
+                    "system of the OBB.");
+        }
+    }
     // Set the assigned SRS for the points/bounds to the one we've
     // transformed to.
     m_args->m_assignedSrs = srs;
@@ -255,6 +287,13 @@ PointViewSet CropFilter::run(PointViewPtr view)
     {
         PointViewPtr outView = view->makeNew();
         crop(point, *view, *outView);
+        viewSet.insert(outView);
+    }
+
+    for (auto& obb : m_args->m_obbs)
+    {
+        PointViewPtr outView = view->makeNew();
+        crop(obb, *view, *outView);
         viewSet.insert(outView);
     }
 
@@ -369,6 +408,33 @@ void CropFilter::crop(const filter::Point& center, PointView& input,
     {
         point.setPointId(idx);
         if (crop(point, center))
+            output.appendPoint(input, idx);
+    }
+}
+
+
+bool CropFilter::crop(const PointRef& point, const i3s::Obb& obb)
+{
+    double x = point.getFieldAs<double>(Dimension::Id::X);
+    double y = point.getFieldAs<double>(Dimension::Id::Y);
+    double z = point.getFieldAs<double>(Dimension::Id::Z);
+
+    // A point that can't be transformed isn't in the box.
+    bool inside = true;
+    if (m_args->m_obbTransform.valid())
+        inside = m_args->m_obbTransform.transform(x, y, z);
+    inside = inside && obb.contains(x, y, z);
+    return (m_args->m_cropOutside != inside);
+}
+
+
+void CropFilter::crop(const i3s::Obb& obb, PointView& input, PointView& output)
+{
+    PointRef point = input.point(0);
+    for (PointId idx = 0; idx < input.size(); ++idx)
+    {
+        point.setPointId(idx);
+        if (crop(point, obb))
             output.appendPoint(input, idx);
     }
 }
