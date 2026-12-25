@@ -129,6 +129,7 @@ PDAL_ADD_TEST(pdal_program_arg_test
     INCLUDES
         ${NLOHMANN_INCLUDE_DIR}
 )
+PDAL_ADD_TEST(pdal_quadindex_test FILES QuadIndexTest.cpp)
 PDAL_ADD_TEST(pdal_artifact_test FILES ArtifactTest.cpp)
 
 PDAL_ADD_TEST(pdal_polygon_test
