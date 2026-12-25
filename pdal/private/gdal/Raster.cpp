@@ -605,6 +605,18 @@ GDALError Raster::read(int band, int x, int y, int width, int height, std::vecto
 }
 
 
+double Raster::noData(int nBand, bool& hasNoData) const
+{
+    hasNoData = false;
+    if (!m_ds || nBand < 1 || nBand > m_ds->GetRasterCount())
+        return 0.0;
+    int ok(0);
+    double value = GDALGetRasterNoDataValue(GDALGetRasterBand(m_ds, nBand), &ok);
+    hasNoData = (ok != 0);
+    return value;
+}
+
+
 /**
   Get the spatial reference associated with a raster.
   \return  Associated spatial reference.

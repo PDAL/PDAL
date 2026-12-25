@@ -89,12 +89,13 @@ nodata_hag
 
 min_clamp
 
-: Clamp HAG minimum value to specified
-  \[Default: std::numeric_limits<double>::min]
+: Clamp HAG minimum value to specified. By default, HAG is not clamped and
+  points below the DEM get negative values.
+  \[Default: std::numeric_limits<double>::lowest]
 
 max_clamp
 
-: Clamp HAG maximum value to specified
+: Clamp HAG maximum value to specified. By default, HAG is not clamped.
   \[Default: std::numeric_limits<double>::max]
 
 zero_ground
