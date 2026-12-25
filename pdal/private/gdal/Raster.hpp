@@ -506,6 +506,15 @@ public:
     SpatialReference getSpatialRef() const;
 
     /**
+      Get a band's NoData value.
+
+      \param nBand  Band number, counting from 1.
+      \param[out] hasNoData  Whether the band has a NoData value.
+      \return  The NoData value (meaningful only when hasNoData is true).
+    */
+    double noData(int nBand, bool& hasNoData) const;
+
+    /**
       Get the most recent error message.
     */
     std::string errorMsg() const

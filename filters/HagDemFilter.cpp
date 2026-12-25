@@ -35,6 +35,7 @@
 #include "HagDemFilter.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <pdal/private/gdal/Raster.hpp>
 
 namespace pdal
@@ -55,7 +56,7 @@ std::string HagDemFilter::getName() const
 }
 
 
-HagDemFilter::HagDemFilter()
+HagDemFilter::HagDemFilter() : m_bandNoData(0.0), m_hasBandNoData(false)
 {}
 
 
@@ -67,7 +68,9 @@ void HagDemFilter::addArgs(ProgramArgs& args)
     args.add("zero_ground", "If true, set HAG of ground-classified points "
         "to 0 rather than comparing Z value to raster DEM",
         m_zeroGround, true);
-    args.add("min_clamp", "Minimum HAG value", m_minClamp, (std::numeric_limits<double>::min)());
+    // lowest() is the most negative double. min() is the smallest positive
+    // one, which as a default clamped every HAG below the DEM to ~0.
+    args.add("min_clamp", "Minimum HAG value", m_minClamp, (std::numeric_limits<double>::lowest)());
     args.add("max_clamp", "Maximum HAG value", m_maxClamp, (std::numeric_limits<double>::max)());
     args.add("nodata_hag", "HAG value to use for nodata pixels", m_noDataHeight, 0.0);
     args.add("class", "Class to use for ground points. [Default: 2]",
@@ -90,7 +93,7 @@ void HagDemFilter::ready(PointTableRef table)
     if (m_zeroGround)
         log()->get(LogLevel::Debug) << "Setting ground-classified points to 0 HAG" << std::endl;
 
-    if (m_minClamp != (std::numeric_limits<double>::min)())
+    if (m_minClamp != (std::numeric_limits<double>::lowest)())
         log()->get(LogLevel::Debug) << "min_clamp set to " << m_minClamp << std::endl;
 
     if (m_maxClamp != (std::numeric_limits<double>::max)())
@@ -102,6 +105,14 @@ void HagDemFilter::ready(PointTableRef table)
         log()->get(LogLevel::Error) << "Unable to open raster " << m_rasterName << std::endl;
         throwError(m_raster->errorMsg());
     }
+    if (m_band > m_raster->bandCount())
+        throwError("Band " + std::to_string(m_band) + " requested, but raster '" +
+            m_rasterName + "' has " + std::to_string(m_raster->bandCount()) +
+            " band(s)");
+
+    m_bandNoData = m_raster->noData(m_band, m_hasBandNoData);
+    if (m_hasBandNoData)
+        log()->get(LogLevel::Debug) << "Raster NoData value is " << m_bandNoData << std::endl;
 }
 
 void HagDemFilter::prepared(PointTableRef table)
@@ -151,7 +162,7 @@ bool HagDemFilter::processOne(PointRef& point)
         val = data[m_band - 1];
         hag = z - val;
 
-        if (val == m_bandNoData)
+        if (std::isnan(val) || (m_hasBandNoData && val == m_bandNoData))
             hag = m_noDataHeight;
 
         else if (hag < m_minClamp)
