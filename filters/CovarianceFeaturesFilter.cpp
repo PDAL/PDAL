@@ -45,6 +45,7 @@
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <exception>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -173,6 +174,8 @@ void CovarianceFeaturesFilter::prepared(PointTableRef table)
         if (!layout->hasDim(Id::OptimalKNN))
             throwError("Missing OptimalKNN dimension in input PointView.");
     }
+    else if (!m_radiusArg->set() && m_knn < 1)
+        throwError("Option 'knn' must be at least 1.");
 }
 
 void CovarianceFeaturesFilter::filter(PointView& view)
@@ -183,6 +186,7 @@ void CovarianceFeaturesFilter::filter(PointView& view)
     point_count_t chunk_size = npoints / m_threads;
     if (npoints % m_threads) chunk_size++;
     std::vector<std::thread> threadList(m_threads);
+    std::vector<std::exception_ptr> errors(m_threads);
 
     log()->get(LogLevel::Debug) << "Processing " << npoints << " points in "
                                 << m_threads << " threads.\n";
@@ -190,18 +194,29 @@ void CovarianceFeaturesFilter::filter(PointView& view)
     for(int t = 0; t < m_threads; t++)
     {
         threadList[t] = std::thread(
-            [&](const PointId start, const PointId end)
+            [&, t](const PointId start, const PointId end)
             {
-                for(PointId i = start; i < end; i++)
-                    setDimensionality(view, i, kdi);
+                try
+                {
+                    for(PointId i = start; i < end; i++)
+                        setDimensionality(view, i, kdi);
+                }
+                catch (...)
+                {
+                    errors[t] = std::current_exception();
+                }
             },
             t * chunk_size,
-            (t + 1) == m_threads ? npoints : (t + 1) * chunk_size
+            (std::min)((t + 1) * chunk_size, npoints)
         );
     }
 
     for (auto &t: threadList)
         t.join();
+
+    for (auto &e: errors)
+        if (e)
+            std::rethrow_exception(e);
 }
 
 void CovarianceFeaturesFilter::setDimensionality(PointView &view, const PointId &id, const KD3Index &kdi)
@@ -230,6 +245,10 @@ void CovarianceFeaturesFilter::setDimensionality(PointView &view, const PointId 
     {
         ids = kdi.neighbors(p, m_knn + 1, m_stride);
     }
+
+    // The covariance of fewer than two points is undefined.
+    if (ids.size() < 2)
+        return;
 
     // compute covariance of the neighborhood
     auto B = math::computeCovariance(view, ids);

@@ -202,4 +202,68 @@ TEST(CovarianceFeaturesTest, ModeDefault)
         std::string::npos);
 }
 
+static std::vector<double> linearity(const std::vector<double>& xs, int threads)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    BufferReader reader;
+    CovarianceFeaturesFilter filter;
+    Options ops;
+    ops.add("threads", threads);
+    ops.add("knn", 3);
+    filter.setInput(reader);
+    filter.setOptions(ops);
+    filter.prepare(table);
+
+    PointViewPtr view(new PointView(table));
+    for (PointId i = 0; i < xs.size(); ++i)
+    {
+        view->setField(Id::X, i, xs[i]);
+        view->setField(Id::Y, i, i * i);
+    }
+    reader.addView(view);
+    view = *filter.execute(table).begin();
+
+    std::vector<double> out;
+    for (PointRef p : *view)
+        out.push_back(p.getFieldAs<double>(Id::Linearity));
+    return out;
+}
+
+// Rounding up the points per thread can put ranges past the end of the view.
+TEST(CovarianceFeaturesTest, ThreadRanges)
+{
+    const std::vector<double> xs {0, 1, 2, 3, 4};
+    const std::vector<double> expected = linearity(xs, 1);
+
+    EXPECT_EQ(linearity(xs, 4), expected);
+    EXPECT_EQ(linearity(xs, 8), expected);
+}
+
+// The huge coordinate becomes infinite as a float in computeCovariance(), so
+// the decomposition fails.
+TEST(CovarianceFeaturesTest, WorkerError)
+{
+    EXPECT_THROW(linearity({0, 1, 2, 1e100}, 4), pdal_error);
+}
+
+TEST(CovarianceFeaturesTest, OnePoint)
+{
+    EXPECT_NO_THROW(linearity({0}, 1));
+}
+
+TEST(CovarianceFeaturesTest, KnnZero)
+{
+    CovarianceFeaturesFilter filter;
+    Options ops;
+    ops.add("knn", 0);
+    filter.setOptions(ops);
+
+    PointTable table;
+    EXPECT_THROW(filter.prepare(table), pdal_error);
+}
+
 }
