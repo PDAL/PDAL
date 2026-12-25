@@ -553,8 +553,8 @@ QuadIndex::QImpl::QImpl(const PointView& view, std::size_t topLevel)
 
     double xMin((std::numeric_limits<double>::max)());
     double yMin((std::numeric_limits<double>::max)());
-    double xMax((std::numeric_limits<double>::min)());
-    double yMax((std::numeric_limits<double>::min)());
+    double xMax(std::numeric_limits<double>::lowest());
+    double yMax(std::numeric_limits<double>::lowest());
 
     for (PointId i(0); i < view.size(); ++i)
     {
