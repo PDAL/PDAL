@@ -88,7 +88,7 @@ else()
 
     if(WITH_ABSEIL)
         find_package(absl REQUIRED)
-        set(FPHSA_NAME_MISMATCHED 0)
+        unset(FPHSA_NAME_MISMATCHED)
 
         if(absl_FOUND)
             find_package(re2 REQUIRED)
