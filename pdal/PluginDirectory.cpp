@@ -54,11 +54,12 @@ StringList pluginSearchPaths()
         searchPaths = Utils::split2(envOverride, Utils::pathListSeparator);
     else
     {
-        StringList possiblePaths { ".", "./lib", "../lib", "./bin", "../bin", Utils::dllDir(),
-            Config::pluginInstallPath() };
+        StringList possiblePaths { Utils::dllDir(), Config::pluginInstallPath() };
 
         for (std::string s : possiblePaths)
         {
+            if (!std::filesystem::path(FileUtils::toNative(s)).is_absolute())
+                continue;
             s = FileUtils::toCanonicalPath(s);
             if (s.size() && !Utils::contains(searchPaths, s))
                 searchPaths.push_back(s);
