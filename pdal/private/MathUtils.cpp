@@ -32,6 +32,7 @@
 * OF SUCH DAMAGE.
 ****************************************************************************/
 
+#include <algorithm>
 #include <array>
 #include <cfloat>
 #include <numeric>
@@ -256,8 +257,97 @@ Eigen::MatrixXd extendedLocalMinimum(const PointView& view, int rows, int cols,
     return ZImin;
 }
 
+namespace
+{
+
+// Sliding maximum of `window` cells along one diagonal, a column at a time.
+// The result for each window is stored at its bottom cell.
+// dir = 1:  cells (r, c), (r-1, c-1), (r-2, c-2), ...
+// dir = -1: cells (r, c), (r-1, c+1), (r-2, c+2), ...
+void diagonalMax(std::vector<double>& data, int rows, int cols, int window, int dir)
+{
+    std::vector<double> prefix(data);
+    std::vector<double> suffix(data);
+
+    // Is this column the first of its block when moving in direction step?
+    auto blockEdge = [window, cols](int c, int step)
+    {
+        if (step > 0)
+            return c % window == 0;
+        return c % window == window - 1 || c == cols - 1;
+    };
+
+    for (int n = 0; n < cols; ++n)
+    {
+        int c = dir > 0 ? n : cols - 1 - n;
+        if (blockEdge(c, dir))
+            continue;
+        double *cur = prefix.data() + (size_t)c * rows;
+        const double *prev = prefix.data() + (size_t)(c - dir) * rows;
+        for (int r = 1; r < rows; ++r)
+            cur[r] = (std::max)(cur[r], prev[r - 1]);
+    }
+
+    for (int n = 0; n < cols; ++n)
+    {
+        int c = dir > 0 ? cols - 1 - n : n;
+        if (blockEdge(c, -dir))
+            continue;
+        double *cur = suffix.data() + (size_t)c * rows;
+        const double *prev = suffix.data() + (size_t)(c + dir) * rows;
+        for (int r = 0; r + 1 < rows; ++r)
+            cur[r] = (std::max)(cur[r], prev[r + 1]);
+    }
+
+    // A window is the end of one block plus the start of the next.
+    const int k = window - 1;
+    for (int c = 0; c < cols; ++c)
+    {
+        int c2 = c - dir * k;
+        if (c2 < 0 || c2 >= cols)
+            continue;
+        double *cur = prefix.data() + (size_t)c * rows;
+        const double *other = suffix.data() + (size_t)c2 * rows;
+        for (int r = k; r < rows; ++r)
+            cur[r] = (std::max)(cur[r], other[r - k]);
+    }
+    data.swap(prefix);
+}
+
+// van Herk/Gil-Werman speedup
+void dilateDiamondFast(std::vector<double>& data, size_t rows, size_t cols, int radius)
+{
+    if (data.size() < 2)
+        return;
+    radius = (int)(std::min)((size_t)radius, rows + cols);
+    dilateDiamond(data, rows, cols, 1);
+    const int k = radius - 1;
+
+    // Pad with the out of bounds values
+    const size_t padRows = rows + 2 * (size_t)k;
+    const size_t padCols = cols + k;
+    std::vector<double> pad(padRows * padCols, std::numeric_limits<double>::lowest());
+    for (size_t c = 0; c < cols; ++c)
+        std::copy_n(data.data() + c * rows, rows, pad.data() + c * padRows + k);
+
+    diagonalMax(pad, (int)padRows, (int)padCols, radius, 1);
+    diagonalMax(pad, (int)padRows, (int)padCols, radius, -1);
+
+    // Skip k rows of padding, plus the k rows that the two slides shift by.
+    for (size_t c = 0; c < cols; ++c)
+        std::copy_n(pad.data() + c * padRows + 2 * k, rows, data.data() + c * rows);
+}
+
+} // unnamed namespace
+
 void dilateDiamond(std::vector<double>& data, size_t rows, size_t cols, int iterations)
 {
+    if (iterations >= 16) // The simple loop is fast enough for small sizes
+    {
+        dilateDiamondFast(data, rows, cols, iterations);
+        return;
+    }
+
     std::vector<double> out(data.size(), std::numeric_limits<double>::lowest());
     std::array<size_t, 5> idx;
 

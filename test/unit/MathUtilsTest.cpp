@@ -40,6 +40,26 @@
 namespace pdal
 {
 
+TEST(MathUtilsTest, dilateDiamondLarge)
+{
+    for (int t = 0; t < 500; ++t)
+    {
+        size_t rows = 1 + rand() % 30;
+        size_t cols = 1 + rand() % 30;
+        int radius = 1 + rand() % 70;
+
+        std::vector<double> actual(rows * cols);
+        for (double& d : actual)
+            d = rand() % 1000 - 500;
+        std::vector<double> expected(actual);
+
+        math::dilateDiamond(actual, rows, cols, radius);
+        for (int i = 0; i < radius; ++i)
+            math::dilateDiamond(expected, rows, cols, 1);
+        ASSERT_EQ(actual, expected) << rows << "x" << cols << " radius " << radius;
+    }
+}
+
 TEST(MathUtilsTest, barycentric)
 {
     using namespace math;
