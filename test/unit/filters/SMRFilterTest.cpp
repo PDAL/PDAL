@@ -35,6 +35,7 @@
 #include <pdal/pdal_test_main.hpp>
 #include <pdal/StageFactory.hpp>
 #include <filters/SMRFilter.hpp>
+#include <io/BufferReader.hpp>
 
 #include "Support.hpp"
 
@@ -93,4 +94,58 @@ TEST(SMRFFilterTest, noreturns)
     }
     EXPECT_EQ(classCount.size(), 1U);
     EXPECT_EQ(classCount[ClassLabel::Ground], 10);
+}
+
+// Issue 5227.  Cells with no points must be filled from ground cells when
+// building the provisional DEM. Otherwise a void next to a building carries
+// roof elevations into the DEM and part of the roof is classified as ground.
+TEST(SMRFilterTest, voidNextToBuilding)
+{
+    using namespace Dimension;
+
+    PointTable table;
+    table.layout()->registerDims({Id::X, Id::Y, Id::Z});
+
+    BufferReader reader;
+    SMRFilter filter;
+    filter.setInput(reader);
+    filter.prepare(table);
+
+    PointViewPtr view(new PointView(table));
+    PointId idx = 0;
+    for (int x = 0; x < 40; ++x)
+    {
+        for (int y = 0; y < 40; ++y)
+        {
+            if (x >= 23 && x < 29 && y >= 13 && y < 25)
+                continue;
+
+            bool roof = x >= 15 && x < 23 && y >= 15 && y < 23;
+            view->setField(Id::X, idx, x);
+            view->setField(Id::Y, idx, y);
+            view->setField(Id::Z, idx, roof ? 1.0 : 0.0);
+            idx++;
+        }
+    }
+    reader.addView(view);
+
+    PointViewSet s = filter.execute(table);
+    ASSERT_EQ(s.size(), 1U);
+    PointViewPtr out = *s.begin();
+    ASSERT_EQ(out->size(), 40U * 40U - 6U * 12U);
+
+    int roofAsGround = 0;
+    int groundAsOther = 0;
+    for (PointRef p : *out)
+    {
+        bool roof = p.getFieldAs<double>(Id::Z) > 0.5;
+        bool ground =
+            p.getFieldAs<uint8_t>(Id::Classification) == ClassLabel::Ground;
+        if (roof && ground)
+            roofAsGround++;
+        if (!roof && !ground)
+            groundAsOther++;
+    }
+    EXPECT_EQ(roofAsGround, 0);
+    EXPECT_EQ(groundAsOther, 0);
 }
