@@ -75,6 +75,8 @@ private:
     std::vector<int> createNetMask();
     std::vector<int> createObjMask(std::vector<double> const&);
     std::vector<double> createZImin(PointViewPtr view);
+    std::vector<double> createZIminFill(PointViewPtr,
+                                        std::vector<double> const&);
     std::vector<double> createZInet(std::vector<double> const&,
                                     std::vector<int> const&);
     std::vector<double> createZIpro(PointViewPtr, std::vector<double> const&,

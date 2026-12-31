@@ -263,18 +263,22 @@ PointViewSet SMRFilter::run(PointViewPtr view)
             "of cells (" << (m_cols * m_rows) << ").  Consider changing "
             "cell size.\n";
 
-    // Create raster of minimum Z values per element.
+    // Create raster of minimum Z values per element. Empty pixels are NaN
     std::vector<double> ZImin = createZImin(inlierView);
 
+    // Create a copy with the empty pixels filled, as identifying low outlier
+    // and object pixels requires a complete surface.
+    std::vector<double> ZIminFill = createZIminFill(inlierView, ZImin);
+
     // Create raster mask of pixels containing low outlier points.
-    std::vector<int> Low = createLowMask(ZImin);
+    std::vector<int> Low = createLowMask(ZIminFill);
 
     // Create raster mask of net cuts. Net cutting is used to when a scene
     // contains large buildings in highly differentiated terrain.
     std::vector<int> isNetCell = createNetMask();
 
     // Apply net cutting to minimum Z raster.
-    std::vector<double> ZInet = createZInet(ZImin, isNetCell);
+    std::vector<double> ZInet = createZInet(ZIminFill, isNetCell);
 
     // Create raster mask of pixels containing object points. Note that we use
     // ZInet, the result of net cutting, to identify object pixels.
@@ -282,7 +286,9 @@ PointViewSet SMRFilter::run(PointViewPtr view)
 
     // Create raster representing the provisional DEM. Note that we use the
     // original ZImin (not ZInet), however the net cut mask will still force
-    // interpolation at these pixels.
+    // interpolation at these pixels. We also use ZImin rather than ZIminFill,
+    // whose filled pixels may contain object elevations, so that empty pixels
+    // are interpolated from the remaining ground pixels.
     std::vector<double> ZIpro =
         createZIpro(inlierView, ZImin, Low, isNetCell, Obj);
 
@@ -495,24 +501,31 @@ std::vector<double> SMRFilter::createZImin(PointViewPtr view)
             ZIminV[cell] = z;
     }
 
-    // "...some grid points of ZImin will go unfilled. To fill these values, we
-    // rely on computationally inexpensive image inpainting techniques. Image
-    // inpainting involves the replacement of the empty cells in an image (or
-    // matrix) with values calculated from other nearby values."
-
-    //ABELL - We can eliminate this copy if we're OK with not writing
-    //  both the filled and non-filled array to output.
-    std::vector<double> ZImin_fillV = ZIminV;
-    knnfill(view, ZImin_fillV);
-
     if (!m_args->m_dir.empty())
     {
         std::string fname =
             FileUtils::toAbsolutePath("zimin.tif", m_args->m_dir);
         MatrixXd ZImin = Map<MatrixXd>(ZIminV.data(), m_rows, m_cols);
         math::writeMatrix(ZImin, fname, "GTiff", m_args->m_cell, m_bounds, m_srs);
+    }
 
-        fname = FileUtils::toAbsolutePath("zimin_fill.tif", m_args->m_dir);
+    return ZIminV;
+}
+
+std::vector<double>
+SMRFilter::createZIminFill(PointViewPtr view, std::vector<double> const& ZImin)
+{
+    // "...some grid points of ZImin will go unfilled. To fill these values, we
+    // rely on computationally inexpensive image inpainting techniques. Image
+    // inpainting involves the replacement of the empty cells in an image (or
+    // matrix) with values calculated from other nearby values."
+    std::vector<double> ZImin_fillV = ZImin;
+    knnfill(view, ZImin_fillV);
+
+    if (!m_args->m_dir.empty())
+    {
+        std::string fname =
+            FileUtils::toAbsolutePath("zimin_fill.tif", m_args->m_dir);
         MatrixXd ZImin_fill = Map<MatrixXd>(ZImin_fillV.data(), m_rows, m_cols);
         math::writeMatrix(ZImin_fill, fname, "GTiff", m_args->m_cell, m_bounds, m_srs);
     }
